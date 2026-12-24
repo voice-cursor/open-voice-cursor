@@ -139,8 +139,9 @@ public struct Sent: Sendable {
             case .responses:
                 try await LiveAPI.read(request, log: log, session: defaultSession, onFirst: first, onLine: line)
             case .chatCompletions:
-                try await LiveAPI.readChat(request, localAddress: provider.destinationAddress, log: log,
-                                           session: defaultSession, onFirst: first, onLine: line)
+                try await LiveAPI.readChat(request, inklingTools: options.usesInklingTools,
+                                           localAddress: provider.destinationAddress, log: log, session: defaultSession,
+                                           onFirst: first, onLine: line)
             case .messages:
                 log?.write("request_sent", ["transport": "http", "host": provider.destinationHost, "chained": false,
                                             "body_bytes": request.httpBody?.count ?? 0])
@@ -490,7 +491,8 @@ public struct Sent: Sendable {
                     let refused as ClaudeAPI.Refused { throw refused.error }
                 return
             }
-            try await LiveAPI.readChat(request, localAddress: config.provider.destinationAddress, log: nil,
+            try await LiveAPI.readChat(request, inklingTools: options.usesInklingTools,
+                                       localAddress: config.provider.destinationAddress, log: nil,
                                        session: session ?? LiveAPI.session(for: config.provider),
                                        onFirst: {}, onLine: { collector.add($0) })
         }
@@ -512,7 +514,7 @@ public struct Sent: Sendable {
         } catch is CancellationError where !Task.isCancelled {
             throw ProviderError.timeout
         }
-        let lines = isClaude ? collector.all : LocalReply.lines(collector.all)
+        let lines = isClaude || options.usesInklingTools ? collector.all : LocalReply.lines(collector.all)
         guard !lines.isEmpty else {
             throw ProviderError.visionCheckFailed("the reply was empty")
         }
@@ -867,9 +869,12 @@ public struct Sent: Sendable {
                 }
                 if !Task.isCancelled {
                     if bufferUntilStreamEnds {
-                        // The recording above keeps the reply as it came.
+                        // Tool calls are already validated. Text inside their arguments may look like reasoning tags.
                         let at = buffered.items.last?.1 ?? nowMs()
-                        for text in LocalReply.lines(buffered.items.map(\.0)) { continuation.yield(.line(text, at)) }
+                        let lines = buffered.items.map(\.0)
+                        for text in sending.options.usesInklingTools ? lines : LocalReply.lines(lines) {
+                            continuation.yield(.line(text, at))
+                        }
                     }
                     received?.finish()
                 }

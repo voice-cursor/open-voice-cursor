@@ -53,6 +53,12 @@ struct ProviderDraft: Equatable {
     var localPort = String(ModelProvider.defaultLocalPort)
     var localModel = ""
 
+    /// Fill both editable fields in one draft change so an earlier vision check is invalidated once.
+    mutating func useBionicInkling() {
+        localModel = ProviderConfig.inklingMiniModel
+        localPort = "1235"
+    }
+
     /// What the effort picker offers.
     var efforts: [ReasoningEffort] { provider == .anthropic ? claudeModel.efforts : OpenAIModel.efforts(for: model) }
 

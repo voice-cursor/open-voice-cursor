@@ -197,6 +197,10 @@ struct ConnectView: View {
 
     @ViewBuilder
     private var localFields: some View {
+        Button("Use Inkling 2 Mini (Bionic)") { model.draft.useBionicInkling() }
+            .buttonStyle(PillButtonStyle())
+            .padding(.leading, Theme.small)
+            .help("Fill in the model name and port 1235. Enable Local Model API in Bionic and adjust the port if needed.")
         HStack(spacing: Theme.medium) {
             Text("http://127.0.0.1:").font(Theme.body).foregroundStyle(Theme.textSecondary).fixedSize()
             TextField("Port", text: $model.draft.localPort, prompt: Text(String(ModelProvider.defaultLocalPort)).foregroundStyle(Theme.textMuted))

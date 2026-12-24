@@ -118,6 +118,17 @@ final class LocalProviderTests: XCTestCase {
         ])
     }
 
+    func testToolCallsAreOptInAndHandleSplitUTF8() throws {
+        let stream = #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"type","arguments":"{\"text\":\"☂\"}"}}]}}]}"# + "\r\n"
+        var parser = ChatCompletionsParser(expectsToolCall: true)
+        let events = try stream.utf8.flatMap { try parser.feed(Data([$0])) }
+        XCTAssertEqual(events, [.toolDelta(name: "type", arguments: #"{"text":"☂"}"#)])
+        let malformed = Data((#"data: {"choices":[{"delta":{"content":"done","tool_calls":[{}]}}]}"# + "\n").utf8)
+        var plain = ChatCompletionsParser()
+        XCTAssertEqual(try plain.feed(malformed), [.delta("done")])
+        XCTAssertThrowsError(try parser.feed(malformed))
+    }
+
     func testChatCompletionsParserRejectsMalformedJSONAndMapsServerErrors() {
         var parser = ChatCompletionsParser()
         XCTAssertThrowsError(try parser.feed(Data("data: {not json\n\n".utf8))) {

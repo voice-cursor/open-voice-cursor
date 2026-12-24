@@ -275,6 +275,8 @@ extension ModelProvider {
 /// One model connection. Lives in memory only; the key is never part of `description`,
 /// `debugDescription`, mirrors, or any request other than one to a provider that requires it.
 public struct ProviderConfig: Sendable, Equatable {
+    public static let inklingMiniModel = "thinkingmachines/inkling-2-mini"
+
     public let provider: ModelProvider
     public let model: String
     public let apiKey: String?

@@ -13,6 +13,7 @@ public struct ChatTokenUsage: Sendable, Equatable {
 public struct ChatCompletionsParser: Sendable {
     public enum Event: Sendable, Equatable {
         case delta(String)
+        case toolDelta(name: String, arguments: String)
         case finished(reason: String)
         case usage(ChatTokenUsage)
         case done
@@ -25,7 +26,13 @@ public struct ChatCompletionsParser: Sendable {
     private var pending = Data()
     private var sawCR = false
 
-    public init(maxLineBytes: Int = 1 << 20) { self.maxLineBytes = maxLineBytes }
+    private let expectsToolCall: Bool
+    private var toolID: String?
+
+    public init(maxLineBytes: Int = 1 << 20, expectsToolCall: Bool = false) {
+        self.maxLineBytes = maxLineBytes
+        self.expectsToolCall = expectsToolCall
+    }
 
     public mutating func feed(_ chunk: Data) throws -> [Event] {
         var events: [Event] = []
@@ -56,7 +63,7 @@ public struct ChatCompletionsParser: Sendable {
         return try parseLine(tail)
     }
 
-    private func parseLine(_ raw: Data) throws -> [Event] {
+    private mutating func parseLine(_ raw: Data) throws -> [Event] {
         guard !raw.isEmpty else { return [] }
         let text = String(decoding: raw, as: UTF8.self)
         // SSE comment lines (e.g. ": keep-alive") are ignored.
@@ -68,7 +75,9 @@ public struct ChatCompletionsParser: Sendable {
         guard !trimmed.isEmpty else { return [] }
         if trimmed == "[DONE]" { return [.done] }
 
-        guard let chunk = try? JSONDecoder().decode(StreamChunk.self, from: Data(trimmed.utf8)) else {
+        let data = Data(trimmed.utf8)
+        let decoder = JSONDecoder()
+        guard let chunk = try? decoder.decode(StreamChunk.self, from: data) else {
             throw ProviderError.invalidResponse("The stream contained an unreadable event.")
         }
         if let error = chunk.error {
@@ -76,7 +85,25 @@ public struct ChatCompletionsParser: Sendable {
         }
         var out: [Event] = []
         if let choice = chunk.choices?.first {
-            // `delta.reasoning_content` is intentionally ignored; only `delta.content` carries commands.
+            // Reasoning is never a command. A tool stream must describe one choice and one indexed function.
+            if expectsToolCall {
+                guard chunk.choices?.count == 1,
+                      let tools = try? decoder.decode(ToolChunk.self, from: data).choices.first,
+                      tools.index ?? 0 == 0 else {
+                    throw ProviderError.invalidResponse("Ambiguous tool response.")
+                }
+                if let calls = tools.delta?.tool_calls, !calls.isEmpty {
+                    guard calls.count == 1, let call = calls.first, call.index == 0,
+                          call.type == nil || call.type == "function" else {
+                        throw ProviderError.invalidResponse("Expected a single function call.")
+                    }
+                    if let id = call.id, !id.isEmpty {
+                        guard toolID == nil || toolID == id else { throw ProviderError.invalidResponse("Multiple tool calls.") }
+                        toolID = id
+                    }
+                    out.append(.toolDelta(name: call.function?.name ?? "", arguments: call.function?.arguments ?? ""))
+                }
+            }
             if let content = choice.delta?.content, !content.isEmpty {
                 out.append(.delta(content))
             }
@@ -88,6 +115,28 @@ public struct ChatCompletionsParser: Sendable {
             out.append(.usage(ChatTokenUsage(inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens)))
         }
         return out
+    }
+
+    // Decode these fields only on request. Plain text servers can supply unrelated tool metadata.
+    private struct ToolChunk: Decodable {
+        struct Choice: Decodable {
+            struct Tool: Decodable {
+                struct Function: Decodable {
+                    let name: String?
+                    let arguments: String?
+                }
+                let index: Int
+                let id: String?
+                let type: String?
+                let function: Function?
+            }
+            struct Delta: Decodable {
+                let tool_calls: [Tool]?
+            }
+            let index: Int?
+            let delta: Delta?
+        }
+        let choices: [Choice]
     }
 
     private struct StreamChunk: Decodable {

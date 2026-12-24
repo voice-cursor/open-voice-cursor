@@ -451,9 +451,8 @@ public enum LivePrompt {
         "wait": "wait 500", "ask_user": "ask_user Which file do you mean?", "finish": "finish stuck The page does not load",
     ]
 
-    /// Short prompt for a local model: keeps core safety rules and lists only the local command subset.
     /// With pixels, `size` states the range of both axes: without it a model may slip into 0–1000 on some targets.
-    public static func localInstructions(coordinates: CoordinateSpace, size: CGSize? = nil) -> String {
+    static func localCoordinateRule(coordinates: CoordinateSpace, size: CGSize?) -> String {
         let coordLine: String
         switch coordinates {
         case .pixels:
@@ -465,6 +464,12 @@ public enum LivePrompt {
         case .thousandths:
             coordLine = "Coordinates run from 0 to 1000 across the image width and height, origin at the top left. Aim at the center of the target."
         }
+        return coordLine
+    }
+
+    /// Short prompt for local models that reply with a command line.
+    public static func localInstructions(coordinates: CoordinateSpace, size: CGSize? = nil) -> String {
+        let coordLine = localCoordinateRule(coordinates: coordinates, size: size)
         let commands = CommandSpec.all
             .filter { LiveProfile.localCommands.contains($0.name) }
             .map { spec in
@@ -523,10 +528,10 @@ public struct LiveProfile: Sendable, Equatable {
         "click", "key", "type", "wait", "done", "finish", "ask_user", "cancel_current_task",
     ]
 
-    public static func local(coordinates: CoordinateSpace = .standard) -> LiveProfile {
+    public static func local(coordinates: CoordinateSpace = .standard, inkling: Bool = false) -> LiveProfile {
         LiveProfile(
-            instructions: LivePrompt.localInstructions(coordinates: coordinates),
-            allowedCommands: localCommands,
+            instructions: inkling ? Inkling.instructions(coordinates: coordinates) : LivePrompt.localInstructions(coordinates: coordinates),
+            allowedCommands: inkling ? Inkling.commands : localCommands,
             coordinates: coordinates,
             maxImages: 1,
             maxCommandsPerTurn: 1,

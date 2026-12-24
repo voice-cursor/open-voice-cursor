@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Use Inkling 2 Mini (Bionic)** in **Local model** fills in `thinkingmachines/inkling-2-mini` and port `1235`. Both fields stay editable. With that model ID, the app requests one native tool call per screen. Mini can open apps directly and show results in the **Answer** bubble.
 - The bubble under the capsule, and the **Answer** bubble, say what a task cost when it ends, stops or asks a question, with the same estimate as **Task History**; clicking the amount opens it. Without a known price they show tokens. **Done** now stays for 5 seconds instead of 2.
 - **Task History** is shorter: tasks are grouped by day with one line each, which says when, how it ended and the cost. Everything else is inside the row, and timings, cached tokens and the step timeline are behind **Show Steps**.
 - Right-clicking or Control-clicking the capsule opens the menu of the menu-bar icon, which a full menu bar can hide.

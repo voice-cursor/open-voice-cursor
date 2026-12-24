@@ -5,6 +5,34 @@ import XCTest
 @testable import SkySteerApp
 
 @MainActor final class LocalProviderAppTests: XCTestCase {
+    func testBionicInklingPresetRequiresNewCheckAndKeepsFieldsEditable() async throws {
+        let backend = FakeBackend(grants: .execute)
+        backend.savedProvider = "local"
+        backend.savedLocalModel = "another-model"
+        let model = AppModel(backend: backend)
+        await model.verifyModel()
+        XCTAssertTrue(model.canStart)
+
+        model.draft.useBionicInkling()
+        XCTAssertEqual(model.vision, .unchecked)
+        XCTAssertNil(model.detectedLocalCoordinates)
+        XCTAssertFalse(model.canStart)
+        XCTAssertEqual(backend.visionCalls, 1)
+        XCTAssertTrue(backend.liveRequests.isEmpty)
+
+        let restored = AppModel(backend: backend)
+        let config = try restored.draft.config(environment: [:]).get()
+        XCTAssertEqual(config.model, "thinkingmachines/inkling-2-mini")
+        XCTAssertEqual(config.provider.endpoint?.absoluteString, "http://127.0.0.1:1235/v1/chat/completions")
+        XCTAssertNil(config.apiKey)
+        XCTAssertFalse(restored.supportsVoice)
+        restored.draft.localPort = "9000"
+        restored.draft.localModel = "custom-alias"
+        let custom = try restored.draft.config(environment: [:]).get()
+        XCTAssertEqual(custom.provider, .local(port: 9000))
+        XCTAssertEqual(custom.model, "custom-alias")
+    }
+
     /// Amendment A: with Local selected, Open Voice Cursor never reads an OpenAI key (Keychain or env),
     /// never primes, never starts voice (even if an OpenAI key exists), and keeps typing working.
     func testLocalNeverReadsOpenAIKeyPrimesOrStartsVoiceEvenWhenOpenAIKeyExists() async {

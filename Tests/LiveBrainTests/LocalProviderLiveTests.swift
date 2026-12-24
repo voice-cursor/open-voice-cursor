@@ -418,6 +418,106 @@ import XCTest
         }
     }
 
+    func testOnlyLocalInklingMiniGetsNativeTools() throws {
+        for (provider, model, enabled) in [
+            (ModelProvider.local(port: 1235), "thinkingmachines/inkling-2-mini", true),
+            (.local(port: 9999), "thinkingmachines/Inkling-2-Mini", true),
+            (.local(), "thinkingmachines/inkling-2-small", false),
+            (.local(), "other/inkling-2-mini", false),
+            (.openAI, "thinkingmachines/inkling-2-mini", false),
+        ] {
+            let options = LiveOptions(config: ProviderConfig(provider: provider, model: model))
+            XCTAssertEqual(options.usesInklingTools, enabled)
+            guard provider.isLocal else { continue }
+            let request = try LiveRequest(options: options, history: [], frame: makeFrame(id: 1), chain: nil).http(key: "")
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            XCTAssertEqual(options.maxCommandsPerTurn, 1)
+            XCTAssertTrue(options.profile.bufferUntilStreamEnds)
+            if enabled {
+                let tools = try XCTUnwrap(body["tools"] as? [[String: Any]])
+                let names = tools.compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
+                XCTAssertEqual(Set(names), LiveProfile.localCommands.union(["open_app", "answer"]))
+                XCTAssertEqual(Set(names), options.profile.allowedCommands)
+                XCTAssertEqual(body["parallel_tool_calls"] as? Bool, false)
+                let prompt = (body["messages"] as? [[String: Any]])?.first?["content"] as? String
+                XCTAssertTrue(prompt?.contains("Never enter passwords") == true)
+                XCTAssertFalse(prompt?.contains("no tool calls") == true)
+            } else {
+                XCTAssertNil(body["tools"])
+                XCTAssertEqual(options.profile.allowedCommands, LiveProfile.localCommands)
+            }
+        }
+    }
+
+    private let inkling = ProviderConfig(provider: .local(port: 1235), model: "thinkingmachines/inkling-2-mini")
+    private let callStart = #"data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","id":"a","function":{"name":"open_app","arguments":"{\"name\":"}}]}}]}"# + "\n"
+    private let callEnd = #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"Notes\"}"}}]}}]}"# + "\n"
+    private let finished = #"data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"# + "\ndata: [DONE]\n"
+
+    func testInklingStreamsOneSplitCallThroughNormalInputGate() async throws {
+        let options = LiveOptions(config: inkling)
+        let reasoning = #"data: {"choices":[{"delta":{"reasoning_content":"key return"}}]}"# + "\n"
+        let reply = reasoning + callStart + callEnd + finished
+        let done = #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"done","arguments":"{}"}}]}}]}"# + "\n" + finished
+        let calls = Counter()
+        LocalStubProtocol.handler = { _, _ in .http(200, calls.next() == 1 ? reply : done) }
+        let session = stubSession(), desktop = FakeDesktop(), sink = RecordingSink(), events = Collector()
+        let brain = LiveBrain(options: options, key: "", frames: FakeFrames(makeFrame(id: 1)), desktop: desktop,
+                              sink: sink, log: nil, onEvent: { events.add($0) }, reader: { request, _, first, line in
+            try await LiveAPI.readChat(request, inklingTools: true, log: nil, session: session, onFirst: first, onLine: line)
+        })
+        brain.start()
+        brain.submit("Open Notes")
+        _ = await waitUntil { !brain.isTaskOpen && events.saidDone() }
+        brain.shutdown()
+        XCTAssertTrue(events.saidDone())
+        XCTAssertEqual(desktop.opened, ["Notes"])
+        XCTAssertTrue(sink.actions.isEmpty)
+    }
+
+    func testInklingRejectsAmbiguousIncompleteOrMixedStreams() async throws {
+        let options = LiveOptions(config: inkling)
+        let request = try LiveRequest(options: options, history: [], frame: makeFrame(id: 1), chain: nil).http(key: "")
+        let text = #"data: {"choices":[{"delta":{"content":"key return"}}]}"# + "\n"
+        let call = callStart + callEnd
+        for stream in [
+            call, call + "data: [DONE]\n", call + finished.replacingOccurrences(of: "tool_calls", with: "length"),
+            callStart + finished, text + call + finished, call + text + finished,
+            call + call.replacingOccurrences(of: #""index":0"#, with: #""index":1"#) + finished,
+            call + call.replacingOccurrences(of: #""id":"a""#, with: #""id":"b""#) + finished,
+            text + finished.replacingOccurrences(of: "tool_calls", with: "stop"),
+        ] {
+            LocalStubProtocol.handler = { _, _ in .http(200, stream) }
+            do {
+                try await LiveAPI.readChat(request, inklingTools: true, log: nil, session: stubSession(), onFirst: {},
+                                           onLine: { _ in XCTFail("must not deliver input") })
+                XCTFail("expected refusal")
+            } catch is ProviderError {}
+        }
+    }
+
+    func testInklingToolArgumentsRoundTripWithoutExtraActions() throws {
+        let line = try Inkling.line(name: "type", arguments: #"{"text":"hello\nkey return\\notes"}"#)
+        XCTAssertFalse(line.contains("\n"))
+        XCTAssertEqual(try Step(line: line).command, .type("hello\nkey return\\notes"))
+        XCTAssertEqual(try Inkling.line(name: "answer", arguments: #"{"text":"Test"}"#), "answer Test")
+        XCTAssertEqual(try Inkling.line(name: "click", arguments: #"{"y":20,"x":10,"kind":"double"}"#), "click 10 20 double")
+        for (name, args) in [("drag", "{}"), ("click", #"{"x":true,"y":10}"#), ("click", #"{"x":2.5,"y":10}"#),
+                             ("click", #"{"x":20}"#), ("key", #"{"keys":"cmd+spacekey cmd+space"}"#),
+                             ("open_app", #"{"name":"Notes\nkey return"}"#), ("done", #"{"extra":1}"#)] {
+            XCTAssertThrowsError(try Inkling.line(name: name, arguments: args))
+        }
+    }
+
+    func testInklingCheckModelUsesToolCallsAndDetectsCoordinates() async throws {
+        let marker = VisionMarker(width: 640, height: 400, center: CGPoint(x: 320, y: 200))
+        let stream = #"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"click","arguments":"{\"x\":500,\"y\":500}"}}]}}]}"# + "\n" + finished
+        LocalStubProtocol.handler = { _, _ in .http(200, stream) }
+        let detected = try await LiveBrain.checkVision(config: inkling, marker: marker, session: stubSession())
+        XCTAssertEqual(detected, .thousandths)
+    }
+
     // MARK: - Coordinate scaling on Step
 
     func testStepCoordinateScalingForThousandthsAndPixels() throws {

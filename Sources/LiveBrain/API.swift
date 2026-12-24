@@ -23,7 +23,12 @@ public struct LiveOptions: Sendable {
     public var fps = 10.0
     public var maxCommandsPerTurn = 6
 
-    public var profile: LiveProfile { LiveProfile.forProvider(provider, coordinates: coordinates) }
+    var usesInklingTools: Bool { provider.isLocal && model.lowercased() == ProviderConfig.inklingMiniModel }
+
+    public var profile: LiveProfile {
+        if usesInklingTools { return .local(coordinates: coordinates, inkling: true) }
+        return LiveProfile.forProvider(provider, coordinates: coordinates)
+    }
 
     public init(model: String? = nil) {
         if let model, !model.isEmpty { self.model = model }
@@ -34,7 +39,7 @@ public struct LiveOptions: Sendable {
         provider = config.provider
         effort = config.effort.rawValue
         coordinates = config.coordinates
-        let p = LiveProfile.forProvider(config.provider, coordinates: config.coordinates)
+        let p = profile
         maxTurns = p.defaultMaxTurns
         maxCommandsPerTurn = p.maxCommandsPerTurn
     }
@@ -173,9 +178,10 @@ enum LiveAPI {
     static func chatBody(options: LiveOptions, history: [[String: Any]], frame: LiveFrame, focus: String = "") -> [String: Any] {
         let profile = options.profile
         let size = frame.geometry.pixels
-        var messages: [[String: Any]] = [
-            ["role": "system", "content": LivePrompt.localInstructions(coordinates: profile.coordinates, size: size)],
-        ]
+        let instructions = options.usesInklingTools
+            ? Inkling.instructions(coordinates: profile.coordinates, size: size)
+            : LivePrompt.localInstructions(coordinates: profile.coordinates, size: size)
+        var messages: [[String: Any]] = [["role": "system", "content": instructions]]
         for item in profile.sendsTaskLog ? [["role": "user", "content": taskLog(history)]] : history {
             guard let role = item["role"] as? String else { continue }
             if let text = item["content"] as? String {
@@ -205,7 +211,7 @@ enum LiveAPI {
         ]
         messages.append(["role": "user", "content": screenParts])
         messages = mergedTurns(messages)
-        return [
+        var body: [String: Any] = [
             "model": options.model,
             "messages": messages,
             "stream": true,
@@ -215,6 +221,11 @@ enum LiveAPI {
             // Without any thought some models explain in prose instead of answering with a command.
             "reasoning_effort": "low",
         ]
+        if options.usesInklingTools {
+            body["tools"] = Inkling.tools
+            body["parallel_tool_calls"] = false
+        }
+        return body
     }
 
     /// The same request with another `reasoning_effort`, or without the field. Nil when that would change nothing or none was sent.
@@ -240,7 +251,8 @@ enum LiveAPI {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        // Keep the tool schema prefix stable across turns for servers with a prompt cache.
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: options.usesInklingTools ? .sortedKeys : [])
         return request
     }
 
@@ -297,24 +309,26 @@ enum LiveAPI {
 
     /// Reads one Chat Completions reply. A model can think in circles until the reply is cut off. None of it was handed over
     /// then, so the same turn is asked once more without thinking before it fails.
-    static func readChat(_ request: URLRequest, localAddress: String? = nil, log: LiveRunLog?,
+    static func readChat(_ request: URLRequest, inklingTools: Bool = false, localAddress: String? = nil, log: LiveRunLog?,
                          session: URLSession = localSession, onFirst: @escaping @Sendable () -> Void,
                          onLine: (String) -> Void) async throws {
         do {
-            try await readChatOnce(request, localAddress: localAddress, log: log, session: session, onFirst: onFirst, onLine: onLine)
+            try await readChatOnce(request, inklingTools: inklingTools, localAddress: localAddress, log: log,
+                                   session: session, onFirst: onFirst, onLine: onLine)
         } catch ProviderError.invalidResponse(cutOff) {
             guard let brief = with(reasoningEffort: "none", request) else { throw ProviderError.invalidResponse(cutOff) }
             try Task.checkCancellation()
-            try await readChatOnce(brief, localAddress: localAddress, log: log, session: session, onFirst: onFirst, onLine: onLine)
+            try await readChatOnce(brief, inklingTools: inklingTools, localAddress: localAddress, log: log,
+                                   session: session, onFirst: onFirst, onLine: onLine)
         }
     }
 
     private static let cutOff = "The reply was cut off."
 
-    /// Reads one Chat Completions SSE reply and hands over its lines, as they came, once it is complete.
+    /// Delivers a complete reply as text lines or one validated function call in command syntax.
     /// A request refused as invalid (400 or 422) is sent once more without `reasoning_effort`; nothing was answered then.
     /// Truncation (`finish_reason == "length"`), HTTP errors, refused connections, and early EOF throw `ProviderError`.
-    private static func readChatOnce(_ request: URLRequest, localAddress: String?, log: LiveRunLog?,
+    private static func readChatOnce(_ request: URLRequest, inklingTools: Bool, localAddress: String?, log: LiveRunLog?,
                                      session: URLSession, onFirst: @escaping @Sendable () -> Void,
                                      onLine: (String) -> Void) async throws {
         var sent: [String: Any] = ["transport": "http", "chained": false, "body_bytes": request.httpBody?.count ?? 0]
@@ -330,7 +344,8 @@ enum LiveAPI {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status == 400 || status == 422, let plain = with(reasoningEffort: nil, request) {
             try Task.checkCancellation()
-            return try await readChatOnce(plain, localAddress: localAddress, log: log, session: session, onFirst: onFirst, onLine: onLine)
+            return try await readChatOnce(plain, inklingTools: inklingTools, localAddress: localAddress, log: log,
+                                          session: session, onFirst: onFirst, onLine: onLine)
         }
         guard status == 200 else {
             var body = Data()
@@ -344,7 +359,8 @@ enum LiveAPI {
             throw ProviderError.from(status: status, headers: headers(response), body: body)
         }
 
-        var parser = ChatCompletionsParser()
+        var parser = ChatCompletionsParser(expectsToolCall: inklingTools)
+        var toolName = "", arguments = ""
         var assembler = LiveLineAssembler()
         var lines: [String] = []
         var hasOutput = false
@@ -355,25 +371,45 @@ enum LiveAPI {
         /// Lines of a reply that is cut off must not be mixed with those of the next one, so they wait for the end.
         func finish() throws {
             if finishReason == "length" { throw ProviderError.invalidResponse(cutOff) }
-            (lines + assembler.flush()).forEach(onLine)
+            try Task.checkCancellation()
+            if inklingTools {
+                guard finishReason == "tool_calls" else { throw Inkling.invalidCall }
+                onLine(try Inkling.line(name: toolName, arguments: arguments))
+            } else {
+                (lines + assembler.flush()).forEach(onLine)
+            }
             log?.write("response_done", Self.chatTokenFields(usage))
+        }
+
+        func countOutput(_ bytes: Int) throws {
+            totalBytes += bytes
+            guard totalBytes <= Self.maxChatOutputBytes else {
+                throw ProviderError.invalidResponse("The reply was too long.")
+            }
+            if !hasOutput, totalBytes > 0 {
+                log?.write("first_output")
+                onFirst()
+                hasOutput = true
+            }
         }
 
         func handle(_ events: [ChatCompletionsParser.Event]) throws -> Bool {
             for event in events {
                 switch event {
                 case .delta(let text):
-                    totalBytes += text.utf8.count
-                    guard totalBytes <= Self.maxChatOutputBytes else {
-                        throw ProviderError.invalidResponse("The reply was too long.")
+                    if inklingTools {
+                        guard text.allSatisfy(\.isWhitespace) else { throw Inkling.invalidCall }
+                        continue
                     }
-                    if !hasOutput {
-                        log?.write("first_output")
-                        onFirst()
-                        hasOutput = true
-                    }
+                    try countOutput(text.utf8.count)
                     lines += assembler.push(text)
+                case .toolDelta(let name, let fragment):
+                    guard finishReason == nil else { throw Inkling.invalidCall }
+                    try countOutput(name.utf8.count + fragment.utf8.count)
+                    toolName += name
+                    arguments += fragment
                 case .finished(let reason):
+                    if inklingTools, finishReason != nil { throw Inkling.invalidCall }
                     finishReason = reason
                 case .usage(let counts):
                     usage = counts

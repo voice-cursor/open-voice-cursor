@@ -90,9 +90,22 @@ python -m mlx_vlm.server --model <model> --host 127.0.0.1 --port 8080
 3. Enter the server **port** (default `8080`) and the exact **model** name your server expects. No API key is needed or sent.
 4. Choose **Check Model** (this sends up to six synthetic test images to your local server, each with a 300-second timeout, and finds whether the model clicks better in 0–1000 coordinates or in image pixels), then choose **Start Now**.
 
-With **Local model**, tasks are typing-only, send only the current screenshot, run one command per turn (`click`, `key`, `type`, `wait`, `done`, `finish`, `ask_user`, `cancel_current_task`), skip warm-up requests, and stop after 40 turns.
+With **Local model**, tasks are typing-only, send only the current screenshot, run one command per turn, skip warm-up requests, and stop after 40 turns. The standard commands are `click`, `key`, `type`, `wait`, `done`, `finish`, `ask_user` and `cancel_current_task`.
 
 Replies are capped at 1000 tokens, and servers count a model's thinking toward that. Open Voice Cursor asks for little thinking (`reasoning_effort: "low"`), and leaves the field out if the server refuses it. A reply that is cut off is asked for once more without thinking. If **Check Model** says the reply was cut off, the server or model ignores that request: limit thinking in the server, or load a model that thinks less. **Check Model** only tests clicks on a plain picture, so a model that passes can still miss small targets on a real screen.
+
+### Inkling 2 Mini with Bionic
+
+1. In Bionic, finish downloading [Inkling 2 Mini](https://lmstudio.ai/models/inkling-2-mini) and load it with vision enabled.
+2. Under **Settings → Local Model API** in Bionic, start the server on this Mac only. Check its port. Open Voice Cursor sends no API token.
+3. In Open Voice Cursor, choose **Settings… → Connect a Model → Local model → Use Inkling 2 Mini (Bionic)**. This fills in `thinkingmachines/inkling-2-mini` and port `1235`. Edit either field if Bionic shows a different identifier or port.
+4. Choose **Check Model** to test synthetic images. Only choose **Start Now** when you are ready for real input. Type your task in the capsule.
+
+With the local model ID `thinkingmachines/inkling-2-mini`, both **Check Model** and tasks use native Chat Completions tool calls. The server must support streamed function calls. Changing the port keeps this behavior. Other model names, including custom aliases and Inkling 2 Small, use the standard local command format.
+
+Mini can also switch apps directly with `open_app` and show a result in the **Answer** bubble with `answer`. Open Voice Cursor waits for one complete call before acting. It rejects incomplete calls, multiple calls and calls mixed with prose. Each action still goes through the usual input checks.
+
+### Local settings for scripts
 
 For scripted runs, set these defaults before launch (**Check Model** is still needed after each launch):
 
@@ -186,6 +199,7 @@ Local trace logs live in `~/Library/Logs/SkySteer/` and are never uploaded. They
 To review what a task saw and did, turn on **Record Sessions for Review** in the menu bar. It is off by default, stays on across restarts once you turn it on, until you turn it off, and never uploads anything. While it is on, a small red dot marks the cloud icon on the capsule during a session. Turning it on affects only subsequent sessions or tasks; turning it off lets events already queued finish writing and records nothing new after that.
 
 - **Location and permissions:** Each recorded session creates a `0700` folder at `~/Library/Logs/SkySteer/recordings/<session>/` with `0600` files.
+- **Inkling 2 Mini** recordings store each accepted function call as a command line. They omit the streamed argument fragments and reasoning.
 - **What is saved:** `meta.json` (build revision, model, and matching trace filename), `events.jsonl` (typed or final spoken instructions, mid-task additions, requests, raw `model_reply` entries with every received line in `lines`/`text` (a local reply that was cut off is left out), `processed_lines`, `stream_complete`, and optional `cancelled`/`failure`, `line_rejected` entries, commands with full arguments and outcomes, notes, answers, `ask_user` questions and replies, and task outcomes), and the exact JPEG bytes uploaded on each request (plus any full-resolution `inspect` crop). Earlier screenshots that a request sends again are files already saved with the request that first sent them. Audio, API keys, request headers, and environment variables are never recorded.
 - **Passwords:** Even when typing into a password field is refused, the attempted text stays in `command.args.text` and `model_reply`, and any password you speak or type yourself stays in the recorded instruction text. Do not enter or speak passwords while recording is on.
 - **Disk space:** Roughly 170 KB per model request (one JPEG per request), plus a small JSONL log.
