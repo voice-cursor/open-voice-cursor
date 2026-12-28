@@ -215,7 +215,7 @@ Scripts/try.sh and Scripts/package.sh. Stop if this is an old checkout,
 Open Voice Cursor is running, or the output would replace an existing app.
 Build only with:
   unset OPENAI_API_KEY OVC_LIVE_OPENAI
-  CODESIGN_IDENTITY=- Scripts/package.sh --skip-cli --out "$PWD/dist/try"
+  CODESIGN_IDENTITY=- Scripts/package.sh --out "$PWD/dist/try"
 Report the verified app path and explain how I can open it. Do not
 launch anything, request or read keys, grant permissions, change
 security settings, or start a session.

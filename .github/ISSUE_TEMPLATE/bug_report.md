@@ -15,8 +15,9 @@ A clear and concise description of what went wrong.
 - macOS version: (e.g. macOS 14.6 / 15.x)
 - Apple Silicon / Intel:
 - Open Voice Cursor commit SHA:
-- Input: (Type a Task / hold the talk key / hands-free)
-- OpenAI model: (default `gpt-6.1-terra`)
+- Input: (voice / typing)
+- Model service and model: (default OpenAI, `gpt-6.1-terra`)
+- Voice service:
 
 ## Steps to Reproduce
 
@@ -34,4 +35,4 @@ What actually happened.
 
 ## Diagnostics
 
-Attach an exported single-task trace from **Task History… → Export This Task…** or paste sanitized timing details. Never include API keys, local user paths, screenshots, audio, or private task text.
+On the **Tasks** page, open the task and choose **Copy Trace**. It contains what you said and what was typed, so remove anything private before you paste it. Never include API keys, local user paths, screenshots, audio, or private task text.

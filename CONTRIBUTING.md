@@ -20,16 +20,16 @@ swift test
 Package a local `Open Voice Cursor.app` bundle:
 
 ```sh
-CODESIGN_IDENTITY=- Scripts/package.sh --skip-cli
+CODESIGN_IDENTITY=- Scripts/package.sh
 ```
 
-`Scripts/package.sh` keeps `--skip-cli` compatibility for app-only builds. Setting `CODESIGN_IDENTITY=-` uses ad-hoc signing so local builds do not auto-select an existing `Apple Development` or `Developer ID Application` certificate from your keychain. Without `CODESIGN_IDENTITY`, the script auto-detects a valid `Open Voice Cursor Local Development`, `Apple Development`, or `Developer ID Application` certificate before falling back to `-`. Packaging verifies the plist and signature, not the UI.
+Setting `CODESIGN_IDENTITY=-` uses ad-hoc signing so local builds do not auto-select an existing `Apple Development` or `Developer ID Application` certificate from your keychain. Without `CODESIGN_IDENTITY`, the script auto-detects a valid `Open Voice Cursor Local Development`, `Apple Development`, or `Developer ID Application` certificate before falling back to `-`. Packaging verifies the plist and signature, not the UI.
 
-Unit tests in `swift test` must stay offline: use fake screens, fake models, and fake input sinks. Never capture a real desktop, call external APIs, or inject OS events during `swift build` or `swift test`. Live provider smoke tests must stay opt-in behind environment variables.
+Unit tests in `swift test` must stay offline: use fakes for the screen, the model and input. Never capture a real desktop, call external APIs, or inject OS events during `swift build` or `swift test`. Live provider smoke tests must stay opt-in behind environment variables.
 
 ## Architecture Focus
 
-Open Voice Cursor focuses on a single native macOS app built around `LiveEngine`, OpenAI Responses tasks, and OpenAI Realtime voice transcription. There is no CLI or offline demo product to expand, while `Scripts/package.sh` keeps `--skip-cli` compatibility.
+Open Voice Cursor is a single native macOS app. [docs/architecture.md](docs/architecture.md) explains the modules, the folders and where to start for common changes. There is no CLI or offline demo to extend.
 
 `Package.swift` uses Apple frameworks and the Swift standard library only. Open an issue before proposing any external Swift dependency.
 
@@ -61,11 +61,10 @@ Allowed types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`,
 
 Allowed scopes:
 
-- `live`: `Sources/LiveEngine`, `Sources/LiveExecution`, `Sources/LiveBrain` and their tests
-- `app`: `Sources/OpenVoiceCursorApp`, `Tests/AppTests`, and `Support/`
-- `mac`: `Sources/MacDesktop` and `Tests/MacTests`
-- `providers`: `Sources/Providers` and `Tests/ProviderTests`
-- `core`: `Sources/OpenVoiceCursorCore` and `Tests/CoreTests`
+- `live`: `Sources/LiveEngine`, `Sources/LiveExecution` and their tests
+- `app`: `Sources/OpenVoiceCursorApp`, `Tests/OpenVoiceCursorAppTests`, and `Support/`
+- `mac`: `Sources/MacDesktop` and `Tests/MacDesktopTests`
+- `providers`: `Sources/Providers` and `Tests/ProvidersTests`
 - `scripts`: `Scripts/`
 - `docs`: documentation, templates, changelog, and repository metadata
 
@@ -90,7 +89,7 @@ Pull requests that violate any of the following will not be merged:
 Before opening a PR:
 
 - Rebase on or merge the latest `main`.
-- Confirm `swift build`, `swift test`, and `CODESIGN_IDENTITY=- Scripts/package.sh --skip-cli` pass offline.
+- Confirm `swift build`, `swift test`, and `CODESIGN_IDENTITY=- Scripts/package.sh` pass offline.
 - Keep diffs focused and complete the PR template.
 - Update [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]` for user-visible changes.
 

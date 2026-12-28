@@ -3,8 +3,7 @@ set -euo pipefail
 
 # Build and assemble a locally double-clickable Open Voice Cursor.app bundle.
 # Usage:
-#   Scripts/package.sh [--out <dir>] [--open] [--skip-cli]
-# --skip-cli is accepted for older callers and does nothing: there is no CLI to build.
+#   Scripts/package.sh [--out <dir>] [--open]
 # Environment:
 #   CODESIGN_IDENTITY   Signing identity passed to codesign. Defaults to auto-detecting a
 #                       valid "Open Voice Cursor Local Development", "Apple Development", or
@@ -26,11 +25,8 @@ while [[ $# -gt 0 ]]; do
       OPEN_AFTER=1
       shift
       ;;
-    --skip-cli)
-      shift
-      ;;
     -h|--help)
-      sed -n '4,12s/^# //p' "$0"
+      sed -n '4,11s/^# //p' "$0"
       exit 0
       ;;
     *)
@@ -66,48 +62,7 @@ cp "$APP_BIN" "${MACOS_DIR}/OpenVoiceCursorApp"
 chmod +x "${MACOS_DIR}/OpenVoiceCursorApp"
 printf 'APPL????' > "${CONTENTS_DIR}/PkgInfo"
 
-if [[ -f "${ROOT_DIR}/Support/Info.plist" ]]; then
-  echo "      Using Support/Info.plist"
-  cp "${ROOT_DIR}/Support/Info.plist" "${CONTENTS_DIR}/Info.plist"
-else
-  echo "      Support/Info.plist not found; generating default Info.plist"
-  cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key>
-  <string>en</string>
-  <key>CFBundleDisplayName</key>
-  <string>Open Voice Cursor</string>
-  <key>CFBundleExecutable</key>
-  <string>OpenVoiceCursorApp</string>
-  <key>CFBundleIconFile</key>
-  <string>AppIcon</string>
-  <key>CFBundleIdentifier</key>
-  <string>io.github.withalignai.openvoicecursor</string>
-  <key>CFBundleInfoDictionaryVersion</key>
-  <string>6.0</string>
-  <key>CFBundleName</key>
-  <string>Open Voice Cursor</string>
-  <key>CFBundlePackageType</key>
-  <string>APPL</string>
-  <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
-  <key>CFBundleVersion</key>
-  <string>1</string>
-  <key>LSMinimumSystemVersion</key>
-  <string>14.0</string>
-  <key>NSHighResolutionCapable</key>
-  <true/>
-  <key>NSScreenCaptureUsageDescription</key>
-  <string>Open Voice Cursor captures your displays so the model you connect can see what to do.</string>
-  <key>NSMicrophoneUsageDescription</key>
-  <string>Open Voice Cursor uses the microphone only when you talk to issue voice commands.</string>
-</dict>
-</plist>
-PLIST
-fi
+cp "${ROOT_DIR}/Support/Info.plist" "${CONTENTS_DIR}/Info.plist"
 
 if [[ -d "${ROOT_DIR}/Support/Assets" ]]; then
   echo "      Copying Support/Assets into Contents/Resources"

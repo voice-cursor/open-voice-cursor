@@ -31,11 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Other model services.** **Settings → Models** connects OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, LM Studio or any server with a compatible API, and tries a model before it takes over. [How to set one up](docs/setup.md#model-services)
 - `Benchmarks`: real desktop tasks with checks, run on Open Voice Cursor, Skydive and other agents.
 - All settings in one file, `~/.config/open-voice-cursor/config.json`, applied as soon as it is saved. New ones are action speed, the service tier, what the shortcut opens, the theme, the shortcut and custom instructions.
-- `LiveBrain` captures the main display with ScreenCaptureKit, sends task requests and connection warm-ups to OpenAI, checks targets on screen before acting, and keeps a local task history.
-- `MacDesktop` handles macOS permissions, takeover monitoring, and real mouse and keyboard input through `CGEvent`.
-- `Providers` handles OpenAI model verification, warm-up throttling, and OpenAI Realtime voice transcription.
-- Native macOS menu-bar app (`OpenVoiceCursorApp`) with Connect OpenAI setup, explicit start of Execute, floating status capsule, and Task History viewer.
-- Local packaging and trial scripts (`Scripts/package.sh`, `Scripts/try.sh`) with automatic local/Apple certificate detection, ad-hoc fallback, and `--skip-cli` compatibility.
+- Local packaging and trial scripts (`Scripts/package.sh`, `Scripts/try.sh`) with automatic local/Apple certificate detection and ad-hoc fallback.
 - Open-source documentation and GitHub templates (`CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, and `.github/` issue and pull request templates).
 - **Connect OpenAI** offers GPT-6.1 Terra (default), GPT-6.2 Sol and GPT-6.3 Astra, or any model typed under **Other…**, with an **Effort** picker that shows only the `reasoning.effort` values the chosen model takes. `low` is the default; tasks only use it, and Check Model and warm-ups always send `low`. It replaces **Execute Speed** (**Standard** was `low`, **Quick** was `none`).
 - Speech and text in any language, detected automatically. The model decides what words mean, including stopping the current task.
@@ -47,12 +43,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Opt-in **Record Sessions for Review** menu-bar switch (off by default, remembered until you turn it off, with a red dot on the capsule during a session and **Show Recordings in Finder**) that saves local-only session recordings (`events.jsonl`, `meta.json`, and uploaded request JPEGs) under `~/Library/Logs/Open Voice Cursor/recordings/`, and packaged build revision stamping (`OpenVoiceCursorRevision`) recorded in trace `session_started` events and recording metadata.
 - Task notes: the model can `note` what a screen shows and keep it for the rest of the task, up to 6,000 characters, then rewrite them shorter. Notes survive new words, pauses and Continue, and are cleared when a new task starts or you stop. They stay in memory and never reach the task log; only a recording you turn on saves them.
 - **Answer** bubble: the model can end a task with a reply, such as the summary of a page, shown as a frosted-glass card next to what it is about, or under the capsule when it is about nothing on the screen. Long answers scroll; right-click copies. A close button appears over its corner on hover, and it also closes with the next task or the end of the session.
-- Terminal apps can be used in tasks. Script editors, Keychain, password managers and system authentication dialogs stay blocked.
+- Terminal apps can be used in tasks.
 - A pasted key that passes **Check Model** is saved in the Keychain and filled in again at the next launch, so restarting Open Voice Cursor no longer asks for it. **Forget Key** removes it.
 
 ### Removed
 
-- The list of allowed keyboard shortcuts. The model can press any key chord it can name; only log out (`cmd+shift+q`, `cmd+opt+shift+q`) and lock screen (`ctrl+cmd+q`) are refused.
+- The earlier engine (`LiveBrain`), its talk key and its list of blocked apps and shortcuts. The app had stopped using them.
+- `Scripts/package.sh --skip-cli`, which did nothing.
+- The list of allowed keyboard shortcuts. The model can press any key chord it can name.
 - Rehearsal, ghost-cursor previews and approval prompts. Execute is the only way to run a task and does not ask before each step. Task History still reads older logs.
 - The **Stop** button on the capsule. **Stop** is in the menu bar.
 - **Show Answer**. A closed answer bubble is not opened again.

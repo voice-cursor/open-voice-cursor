@@ -1,13 +1,13 @@
 # Open Voice Cursor
 
-> An independent open-source native Swift macOS menu-bar app from the Voice Cursor team (not affiliated with OpenAI), built around `LiveBrain`, OpenAI Responses tasks, and OpenAI Realtime voice transcription (no CLI or offline demo). Once started, Execute sends screenshots to OpenAI and real input to the Mac without asking before each step.
+> An independent open-source native Swift macOS app from the Voice Cursor team (not affiliated with OpenAI). It turns speech or typed requests into real mouse and keyboard input, with a model and a voice service of the user's choice. Once a session is started, it sends screenshots to the model service and acts without asking before each step.
 
 ## Start here
 
 - [Get started](README.md#get-started)
 - [First task, voice and controls](docs/setup.md#first-task)
 - [Permissions, signing, and troubleshooting](docs/setup.md)
-- [Architecture and task flow](docs/architecture.md)
+- [Architecture and where to start](docs/architecture.md)
 - [Cost and privacy](docs/privacy-and-safety.md#cost-and-privacy)
 - [Safety limits](docs/privacy-and-safety.md#safety-and-limits)
 - [Agent installation and offline tests](AGENTS.md)
