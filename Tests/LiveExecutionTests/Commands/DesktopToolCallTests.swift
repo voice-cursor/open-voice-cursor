@@ -23,12 +23,23 @@ struct DesktopToolCallTests {
         #expect(read.unread == 0)
     }
 
+    @Test func severalCommandsOnOneLine() throws {
+        let read = try read(#"["display",1] ["move",[50,100]]  ["write","a ] [ \" b"]["click",50,100]"#)
+        #expect(read.lines == (try plain("[\"display\",1]\n[\"move\",50,100]\n" + #"["write","a ] [ \" b"]"# + "\n[\"click\",50,100]")))
+        #expect(read.lines.count == 4)
+        #expect(read.unread == 0)
+    }
+
     @Test func textThatLooksLikeANumber() throws {
         #expect(try read("<tool_call><function=write><parameter=text>42</parameter></function></tool_call>").lines == plain(#"["write","42"]"#))
     }
 
     @Test(arguments: [
         #"["click",[500]]"#,
+        #"["move",50,100] ["format_disk",50,100]"#,
+        #"["move",50,100] then ["click",50,100]"#,
+        #"["move",50,100] ["click",50"#,
+        #"["move",50,100] ["click",50,100]]"#,
         #"<tool_call>{"name":"click","arguments":{"x":500}}</tool_call>"#,
         #"<tool_call>{"name":"click","arguments":{"x":1,"y":2,"label":"b"}}</tool_call>"#,
         #"<tool_call>{"name":"format_disk","arguments":{"x":1,"y":2}}</tool_call>"#,
@@ -42,5 +53,6 @@ struct DesktopToolCallTests {
 
     @Test func onlyWhereRepliesAreWrapped() throws {
         #expect(try read(#"["click",[500,986]]"#, isLocal: false).lines.isEmpty)
+        #expect(try read(#"["move",50,100] ["click",50,100]"#, isLocal: false).lines.isEmpty)
     }
 }

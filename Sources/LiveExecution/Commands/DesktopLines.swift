@@ -55,6 +55,8 @@ public struct DesktopLines: Sendable {
                 steps.append(step)
             } else if skipsWrapping, let step = translated(line) {
                 steps.append(step)
+            } else if skipsWrapping, let several = DesktopToolCall.several(line) {
+                steps += several
             } else {
                 unread.append(String(line.prefix(300)))
             }
