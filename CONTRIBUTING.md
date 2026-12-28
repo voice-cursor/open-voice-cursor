@@ -25,6 +25,8 @@ CODESIGN_IDENTITY=- Scripts/package.sh
 
 Setting `CODESIGN_IDENTITY=-` uses ad-hoc signing so local builds do not auto-select an existing `Apple Development` or `Developer ID Application` certificate from your keychain. Without `CODESIGN_IDENTITY`, the script auto-detects a valid `Open Voice Cursor Local Development`, `Apple Development`, or `Developer ID Application` certificate before falling back to `-`. Packaging verifies the plist and signature, not the UI.
 
+Maintainers build the disk image for a release with `Scripts/release.sh`, which needs a Developer ID certificate and a notary profile.
+
 Unit tests in `swift test` must stay offline: use fakes for the screen, the model and input. Never capture a real desktop, call external APIs, or inject OS events during `swift build` or `swift test`. Live provider smoke tests must stay opt-in behind environment variables.
 
 ## Architecture Focus

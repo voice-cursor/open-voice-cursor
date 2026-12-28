@@ -33,7 +33,7 @@
 
 ## What’s new
 
-- **Dec 28 · New engine and window.** It starts while you are still speaking, and models, voice, tasks and settings are in one place.
+- **Dec 28 · v0.2.0: new engine and window.** It starts while you are still speaking, and models, voice, tasks and settings are in one place.
 - **Dec 23 · [Cost of each task](docs/setup.md#tasks) and [Claude support](docs/setup.md#claude).**
 - **Dec 18 · [Local models](docs/setup.md#local-models).**
 
@@ -41,8 +41,9 @@ See the [changelog](CHANGELOG.md) for everything else.
 
 ## Quick start
 
-> [!NOTE]
-> The current download, v0.1.0, is the earlier app: it has another window and works with OpenAI only. Until the next release, [build from source](#build-from-source) to get what this page describes.
+### Download
+
+[Download the latest release](https://github.com/voice-cursor/open-voice-cursor/releases/latest), open the disk image and drag the app to Applications. It needs a Mac with Apple silicon and macOS 14 or later.
 
 ### Build from source
 
