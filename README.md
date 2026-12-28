@@ -31,7 +31,7 @@
 - **Your model, your key.** OpenAI, Anthropic, Google Gemini, OpenRouter, or a model on your own Mac.
 - **Nothing in between.** A native Swift app with no third-party packages, account, backend or telemetry.
 
-## What's new
+## What’s new
 
 - **Dec 28 · New engine and window.** It starts while you are still speaking, and models, voice, tasks and settings are in one place.
 - **Dec 23 · [Cost of each task](docs/setup.md#tasks) and [Claude support](docs/setup.md#claude).**
@@ -61,7 +61,9 @@ The script builds the app, signs it for this Mac and opens it.
 Paste this into Claude Code, Codex or another agent that can run commands on your Mac. It builds the app and leaves opening it, your key and the macOS permissions to you.
 
 ```text
-Clone https://github.com/voice-cursor/open-voice-cursor and follow "When someone asks you to install" in its AGENTS.md. Do not open the app. Tell me where it is when it is built.
+Clone https://github.com/voice-cursor/open-voice-cursor and follow
+"When someone asks you to install" in its AGENTS.md.
+Do not open the app. Tell me where it is when it is built.
 ```
 
 ### Your first task
@@ -80,7 +82,7 @@ Press **Esc** at any time to pause. The [setup guide](docs/setup.md) covers voic
 ## What it can do
 
 - **Work across apps.** Click, type, drag, scroll and press shortcuts, on every display.
-- **Listen or read.** In voice the microphone stays open and you just speak, in English, Chinese, Spanish or a mix. Or type.
+- **Talk or type.** In voice the microphone stays open and you just speak, in English, Chinese, Spanish or a mix.
 - **Read and answer.** Ask it to summarize a page. It scrolls, takes notes and shows the answer on the screen.
 - **Change course.** Speak or type a correction while it works.
 - **Show its work.** **Tasks** has every request, the picture that went with it, each command that came back, and an estimate of the cost.
@@ -106,8 +108,8 @@ Speech has a model of its own: OpenAI, Google Gemini, Deepgram, ElevenLabs, or m
 flowchart LR
     You["Your words,<br/>as you speak"] --> Engine["Live engine"]
     Screen["Newest picture<br/>of the screen"] --> Engine
-    Engine -->|request| Model["Your model"]
-    Model -->|one command a line| Input["Mouse and keyboard"]
+    Engine --> Model["Your model"]
+    Model -->|commands| Input["Mouse and keyboard"]
     Input -->|what was sent| Engine
 ```
 
