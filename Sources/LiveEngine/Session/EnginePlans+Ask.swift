@@ -78,6 +78,8 @@ extension EnginePlans {
             held = nil
             chain = nil
         }
+        // Another request already goes on from that reply. This one carries the session itself.
+        if let current = held, !channel.branches, !usedUp.insert(current.response).inserted { held = nil }
         var context = held.map {
             desktop.context(for: view, continuingFrom: $0.receipts <= desktop.receipts.count ? $0.receipts : 0)
         } ?? desktop.context(for: view)
@@ -90,6 +92,7 @@ extension EnginePlans {
         context.displays = desktop.window.displayList()
         desktop.measureRoundTrip()
         var options = EngineDesktopRequest.Options(model: desktop.settings.model, tier: desktop.tier)
+        options.round = round.id
         options.effort = desktop.effort
         options.purpose = .execution
         if let held {

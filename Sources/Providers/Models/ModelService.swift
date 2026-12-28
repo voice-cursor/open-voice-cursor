@@ -64,6 +64,12 @@ public struct ModelService: Sendable, Equatable, Identifiable {
     /// OpenAI itself is asked over one open connection, which also holds the session. Every other server is sent the session again.
     public var keepsSession: Bool { self == .openAI }
 
+    /// The vendor's own address, not one the user put in its place.
+    public var isVendor: Bool { Self.known.contains { $0.id == id && $0.baseURL == baseURL } && !isLocal }
+
+    /// Anthropic keeps a session for a few minutes as a message thread, so a request carries only what is new.
+    public var keepsThreads: Bool { id == Self.anthropic.id && wire == .messages && isVendor }
+
     /// A server on this Mac or in the same network.
     public var isLocal: Bool { Self.isLocal(host) }
 

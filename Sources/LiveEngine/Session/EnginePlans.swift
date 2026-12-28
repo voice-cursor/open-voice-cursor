@@ -21,6 +21,8 @@ internal final class EnginePlans {
     /// everything up to it, the pictures and the model's own thinking included, so the next request sends
     /// only what is new. A new connection knows nothing: the session then starts again from `dialogue`.
     internal var chain: Chain?
+    /// Replies that were gone on from, on a connection where that works only once.
+    internal var usedUp = Set<String>()
     /// A session is started over from the shortened copy before it outgrows what the model can hold.
     internal static let chainPictures = 60
     private var utterance = DesktopUtterance()

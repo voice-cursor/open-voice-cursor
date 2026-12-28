@@ -17,15 +17,23 @@ public protocol HTTPTransport: Sendable {
 }
 
 /// `URLSession` transport: ephemeral, no cache, no cookies, and every redirect refused so a request
-/// (and its key) can never be forwarded to another origin.
+/// (and its key) can never be forwarded to another origin. A server in the user's own network is asked without the proxy of the
+/// system settings, which may not make an exception for it.
 public final class URLSessionTransport: HTTPTransport, @unchecked Sendable {
     private let session: URLSession
+    private let localSession: URLSession
 
     /// One process-wide transport, so checking the model again reuses its open TLS / HTTP/2 connection.
     public static let shared = URLSessionTransport()
 
     public init(timeout: TimeInterval = 60) {
+        session = Self.session(timeout: timeout, isDirect: false)
+        localSession = Self.session(timeout: timeout, isDirect: true)
+    }
+
+    private static func session(timeout: TimeInterval, isDirect: Bool) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
+        if isDirect { configuration.connectionProxyDictionary = [:] }
         configuration.urlCache = nil
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.httpShouldSetCookies = false
@@ -36,12 +44,16 @@ public final class URLSessionTransport: HTTPTransport, @unchecked Sendable {
         configuration.timeoutIntervalForResource = max(timeout * 4, 120)
         configuration.waitsForConnectivity = false
         configuration.httpMaximumConnectionsPerHost = 4
-        session = URLSession(configuration: configuration, delegate: RedirectBlocker(), delegateQueue: nil)
+        return URLSession(configuration: configuration, delegate: RedirectBlocker(), delegateQueue: nil)
     }
 
-    deinit { session.finishTasksAndInvalidate() }
+    deinit {
+        session.finishTasksAndInvalidate()
+        localSession.finishTasksAndInvalidate()
+    }
 
     public func open(_ request: URLRequest) async throws -> (HTTPHead, AsyncThrowingStream<Data, Error>) {
+        let session = ModelService.isLocal(request.url?.host ?? "") ? localSession : session
         let bytes: URLSession.AsyncBytes, response: URLResponse
         do {
             (bytes, response) = try await session.bytes(for: request)

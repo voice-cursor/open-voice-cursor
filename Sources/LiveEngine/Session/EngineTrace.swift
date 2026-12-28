@@ -1,4 +1,5 @@
 import Foundation
+import Providers
 import os
 
 nonisolated enum EngineLog {
@@ -23,6 +24,12 @@ enum EngineTrace {
     static func record(_ kind: String, _ fields: @autoclosure () -> [String: String] = [:]) {
         guard enabled else { return }
         sink?.record(kind, fields())
+    }
+
+    /// What the service counted for the request of a round, whether or not its reply was carried out.
+    static func record(_ usage: TokenUsage, round: Int) {
+        record("usage", ["id": "\(round)", "input": "\(usage.input)", "cached": "\(usage.cached)", "written": "\(usage.written)",
+                         "output": "\(usage.output)", "tier": usage.tier ?? ""])
     }
 
     static func picture(_ jpeg: Data?) -> String {

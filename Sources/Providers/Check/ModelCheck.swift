@@ -57,6 +57,7 @@ public enum ModelCheck {
             for try await event in stream.events {
                 switch event {
                 case .delta(let d): text += d
+                case .named, .counted: break
                 case .completed: return text
                 case .truncated: throw ProviderError.visionCheckFailed("the reply was cut off")
                 }

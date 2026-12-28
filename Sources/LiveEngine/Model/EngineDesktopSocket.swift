@@ -1,5 +1,6 @@
 import Foundation
 import LiveExecution
+import Providers
 import os
 
 /// One reader routes interleaved events. Each wire stream owns a separate parser and bounded sink.
@@ -19,6 +20,7 @@ internal actor EngineDesktopSocket {
     private struct Pending: Sendable {
         internal let ticket: UUID
         internal let owner: ResponseBranch
+        internal let round: Int
         internal let drained: (@MainActor @Sendable (Outcome) -> Void)?
         internal let preview: (@MainActor @Sendable (DesktopStep) -> Void)?
         internal let deadline: Task<Void, Never>
@@ -126,7 +128,7 @@ internal actor EngineDesktopSocket {
                 delay = remaining
             }
         }
-        pending[wire] = Pending(ticket: ticket, owner: branch, drained: drained, preview: preview,
+        pending[wire] = Pending(ticket: ticket, owner: branch, round: body.options.round, drained: drained, preview: preview,
                                 deadline: deadline, sink: stream.continuation)
         if pending.count > 1 {
             log.notice("Desktop parallel pending=\(self.pending.count, privacy: .public)")
@@ -218,6 +220,9 @@ internal actor EngineDesktopSocket {
             }
             observe(steps, current: &current)
             try forward(steps, to: current)
+            if current.reply.completedID != nil, let usage = TokenUsage(responsesEvent: message) {
+                Task { @MainActor [round = current.round] in EngineTrace.record(usage, round: round) }
+            }
             conclude(wire, current: current)
         } catch {
             let detail = String(message.prefix(500))

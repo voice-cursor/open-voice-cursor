@@ -6,6 +6,8 @@ public struct DesktopLines: Sendable {
     private var remainingBytes = DesktopReply.maximumResponseBytes
     private var unread: [String] = []
     private var isThinking = false
+    /// The lines of a tool call that has begun.
+    private var call: String?
     /// Some models put a code fence around the commands or think aloud between <think> marks. Neither is a command.
     private let skipsWrapping: Bool
 
@@ -35,17 +37,36 @@ public struct DesktopLines: Sendable {
             var line = buffer[..<end].trimmingCharacters(in: .whitespaces)
             buffer.removeSubrange(...end)
             if skipsWrapping { line = unwrapped(line) }
+            if skipsWrapping, call != nil || line.contains("<tool_call>") {
+                let whole = [call, line].compactMap { $0 }.joined(separator: "\n")
+                guard whole.utf8.count <= DesktopReply.maximumCommandBytes else { throw DesktopReply.Failure.invalid }
+                guard whole.contains("</tool_call>") else {
+                    call = whole
+                    continue
+                }
+                call = nil
+                line = whole
+            }
             if line.isEmpty { continue }
             guard line.utf8.count <= DesktopReply.maximumCommandBytes, spend(line.utf8.count + 256) else { throw DesktopReply.Failure.invalid }
             // One line the host cannot read does not void the reply: it is set aside, nothing is sent for
             // it, and the model is told.
             if let step = try? JSONDecoder().decode(DesktopStep.self, from: Data(line.utf8)) {
                 steps.append(step)
+            } else if skipsWrapping, let step = translated(line) {
+                steps.append(step)
             } else {
                 unread.append(String(line.prefix(300)))
             }
         }
         return steps
+    }
+
+    /// A line that holds exactly one tool call and nothing else, or a command with brackets around its point.
+    private func translated(_ line: String) -> DesktopStep? {
+        guard line.hasPrefix("<tool_call>") else { return DesktopToolCall.flat(line) }
+        guard line.hasSuffix("</tool_call>"), line.components(separatedBy: "<tool_call>").count == 2 else { return nil }
+        return DesktopToolCall.step(in: String(line.dropFirst("<tool_call>".count).dropLast("</tool_call>".count)))
     }
 
     private mutating func unwrapped(_ line: String) -> String {

@@ -16,7 +16,7 @@ struct OpenAIResponsesClient: ModelClient {
         self.transport = transport ?? URLSessionTransport.shared
     }
 
-    private var tierKey: String { TierMemory.key(host: config.destinationHost, model: config.model) }
+    private var tierKey: String { RefusedFields.key(host: config.destinationHost, model: config.model, field: "service_tier") }
 
     func stream(_ request: CheckRequest) -> ModelStream {
         makeModelStream { [self] box in
@@ -54,7 +54,7 @@ struct OpenAIResponsesClient: ModelClient {
               String(decoding: data, as: UTF8.self).contains("service_tier") else {
             throw ProviderError.from(status: head.status, headers: head.headers, body: data)
         }
-        TierMemory.markUnsupported(tierKey)
+        RefusedFields.insert(tierKey)
         payload["service_tier"] = nil
         return try await openChecked(transport, try urlRequest(payload))
     }
@@ -83,7 +83,7 @@ struct OpenAIResponsesClient: ModelClient {
                 ],
             ] as [String: Any]],
         ]
-        if !TierMemory.isUnsupported(tierKey) { body["service_tier"] = "fast" }
+        if !RefusedFields.contains(tierKey) { body["service_tier"] = "fast" }
         return body
     }
 

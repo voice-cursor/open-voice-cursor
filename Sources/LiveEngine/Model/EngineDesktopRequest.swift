@@ -110,6 +110,8 @@ nonisolated internal struct EngineDesktopRequest: Sendable {
 
     internal struct Options: Sendable {
         internal var model: String
+        /// Which question of the session this is.
+        internal var round = 0
         internal var purpose: DesktopStreams.Purpose = .execution
         internal var previous: String?
         internal var tier: String?

@@ -3,8 +3,8 @@ import XCTest
 @testable import Providers
 
 final class OpenAIResponsesTests: XCTestCase {
-    override func setUp() { TierMemory.reset() }
-    override func tearDown() { TierMemory.reset() }
+    override func setUp() { RefusedFields.reset() }
+    override func tearDown() { RefusedFields.reset() }
 
     private func client(_ transport: FakeTransport) throws -> OpenAIResponsesClient {
         try OpenAIResponsesClient(config: ProviderConfig(model: "gpt-6.1-terra", apiKey: fakeKey), transport: transport)

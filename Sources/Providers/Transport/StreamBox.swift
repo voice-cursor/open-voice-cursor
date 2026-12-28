@@ -27,7 +27,7 @@ final class StreamBox: @unchecked Sendable {
 
 /// Runs `work` in a task and exposes it as a `ModelStream`. `cancel()` ends the stream at once with
 /// `ProviderError.cancelled` and cancels the underlying URL task; later events are dropped.
-func makeModelStream(_ work: @escaping @Sendable (StreamBox) async throws -> Void) -> ModelStream {
+func makeModelStream(localAddress: String? = nil, _ work: @escaping @Sendable (StreamBox) async throws -> Void) -> ModelStream {
     let (events, continuation) = AsyncThrowingStream<ModelEvent, Error>.makeStream()
     let box = StreamBox(continuation)
     let task = Task {
@@ -35,7 +35,7 @@ func makeModelStream(_ work: @escaping @Sendable (StreamBox) async throws -> Voi
             try await work(box)
             if Task.isCancelled { box.finish(throwing: ProviderError.cancelled) } else { box.finish() }
         } catch {
-            box.finish(throwing: ProviderError.from(error, cancelled: Task.isCancelled))
+            box.finish(throwing: ProviderError.from(error, cancelled: Task.isCancelled, localAddress: localAddress))
         }
     }
     continuation.onTermination = { _ in task.cancel() }

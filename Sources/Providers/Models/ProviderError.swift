@@ -24,6 +24,8 @@ public enum ProviderError: Error, Equatable, Sendable {
     case network
     /// A local model server could not be reached at the configured loopback address.
     case unreachable(String)
+    /// Anthropic could not start a message thread or go on with one, with its fixed name for the reason.
+    case threadRefused(String)
     /// The stream closed before a terminal event.
     case streamEnded
     case invalidResponse(String)
@@ -52,6 +54,7 @@ public enum ProviderError: Error, Equatable, Sendable {
         case .cancelled: return "cancelled"
         case .network: return "network"
         case .unreachable: return "unreachable"
+        case .threadRefused: return "thread_refused"
         case .streamEnded: return "stream_ended"
         case .invalidResponse: return "invalid_response"
         case .refused: return "refused"
@@ -88,6 +91,7 @@ public enum ProviderError: Error, Equatable, Sendable {
     /// and is never copied into the error.
     package static func from(status: Int, headers: [String: String], body: Data) -> ProviderError {
         let text = String(decoding: body.prefix(65_536), as: UTF8.self)
+        if [400, 404].contains(status), let code = threadCode(body) { return .threadRefused(code) }
         switch status {
         case 401: return .unauthorized
         // Anthropic reports a billing problem as 402, and an empty balance also as a plain 400.
@@ -104,6 +108,19 @@ public enum ProviderError: Error, Equatable, Sendable {
         case 500..<600: return .server(status: status)
         default: return .httpStatus(status)
         }
+    }
+
+    /// Anthropic's fixed name for what is wrong with a message thread, such as `thread_not_found`.
+    private static func threadCode(_ body: Data) -> String? {
+        struct Reply: Decodable {
+            struct Issue: Decodable {
+                struct Details: Decodable { let error_code: String? }
+                let details: Details?
+            }
+            let error: Issue?
+        }
+        let code = (try? JSONDecoder().decode(Reply.self, from: body))?.error?.details?.error_code
+        return code.flatMap { $0.hasPrefix("thread_") ? $0 : nil }
     }
 }
 
@@ -145,6 +162,7 @@ extension ProviderError: LocalizedError {
         case .cancelled: return "The request was cancelled."
         case .network: return "The provider could not be reached."
         case .unreachable(let address): return "The local model server is not reachable at \(address)."
+        case .threadRefused: return "The provider no longer has this conversation."
         case .streamEnded: return "The response stream ended early."
         case .invalidResponse(let why): return why
         case .refused(let why): return "The model gave no usable command: \(why)."

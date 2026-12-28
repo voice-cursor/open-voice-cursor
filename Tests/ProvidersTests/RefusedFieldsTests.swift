@@ -21,9 +21,9 @@ final class SequenceTransport: HTTPTransport, @unchecked Sendable {
     }
 }
 
-final class TierMemoryTests: XCTestCase {
-    override func setUp() { TierMemory.reset() }
-    override func tearDown() { TierMemory.reset() }
+final class RefusedFieldsTests: XCTestCase {
+    override func setUp() { RefusedFields.reset() }
+    override func tearDown() { RefusedFields.reset() }
 
     private let config = ProviderConfig(model: "gpt-6.1-terra", apiKey: fakeKey)
     private let ok = sse("response.output_text.delta", #""delta":"done \"ok\"""#) + sse("response.completed")

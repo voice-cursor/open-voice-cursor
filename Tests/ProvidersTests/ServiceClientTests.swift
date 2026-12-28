@@ -76,6 +76,102 @@ final class ServiceClientTests: XCTestCase {
         XCTAssertEqual(messages.0, expected)
     }
 
+    func testCountsOfEachProtocol() async throws {
+        let chat = try await reply(.openRouter, [#"{"choices":[{"delta":{"content":"a"},"finish_reason":"stop"}]}"#,
+            #"{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":4,"audio_tokens":null}}}"#, "[DONE]"])
+        XCTAssertEqual(chat.0, [.delta("a"), .counted(TokenUsage(input: 10, cached: 4, output: 2)), .completed])
+        let messages = try await reply(.anthropic, [#"{"type":"message_start","message":{"id":"msg_1","usage":{"input_tokens":3,"cache_read_input_tokens":40,"cache_creation_input_tokens":7,"output_tokens":1}}}"#,
+            #"{"type":"content_block_delta","delta":{"type":"text_delta","text":"a"}}"#,
+            #"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":9}}"#, #"{"type":"message_stop"}"#])
+        XCTAssertEqual(messages.0, [.named("msg_1"), .delta("a"), .counted(TokenUsage(input: 50, cached: 40, written: 7, output: 9)), .completed])
+        let event = #"{"type":"response.completed","response":{"id":"r","service_tier":"priority","usage":{"input_tokens":9,"input_tokens_details":{"cached_tokens":5},"output_tokens":1}}}"#
+        XCTAssertEqual(TokenUsage(responsesEvent: event), TokenUsage(input: 9, cached: 5, output: 1, tier: "priority"))
+        XCTAssertNil(TokenUsage(responsesEvent: #"{"type":"response.completed","response":{"id":"r"}}"#))
+    }
+
+    func testPrices() throws {
+        func dollars(_ usage: TokenUsage, _ model: String, _ service: ModelService) -> Double { ModelPrice.dollars(usage, model: model, service: service) ?? -1 }
+        let million = TokenUsage(input: 200_000, cached: 100_000, output: 100_000, tier: "default")
+        XCTAssertEqual(dollars(million, "gpt-6.1-terra", .openAI), 0.605, accuracy: 1e-9)
+        XCTAssertEqual(dollars(TokenUsage(input: 200_000, cached: 100_000, output: 100_000, tier: "priority"), "gpt-6.1-terra", .openAI), 1.21, accuracy: 1e-9)
+        XCTAssertEqual(dollars(TokenUsage(input: 100_000, written: 100_000, output: 0), "claude-opus-5-6", .anthropic), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(dollars(TokenUsage(input: 200_000, output: 100_000), "claude-haiku-5-5", .anthropic), 0.35, accuracy: 1e-9)
+        for model in ModelChoice.offered { XCTAssertGreaterThan(dollars(million, model.id, .openAI), 0, model.id) }
+        for model in ModelChoice.claude { XCTAssertGreaterThan(dollars(million, model.id, .anthropic), 0, model.id) }
+        let other = try XCTUnwrap(ModelService.find("anthropic", in: ["anthropic": ServiceSettings(baseURL: "https://example.com/v1")]))
+        XCTAssertEqual([dollars(million, "claude-opus-5-6", other), dollars(million, "claude-opus-5-6", .openRouter), dollars(million, "typed", .openAI),
+                        dollars(TokenUsage(input: 1, output: 1, tier: "flex"), "gpt-6.1-terra", .openAI)], [-1, -1, -1, -1])
+        XCTAssertFalse(other.keepsThreads)
+        XCTAssertTrue(ModelService.anthropic.keepsThreads)
+    }
+
+    func testAMessageThread() throws {
+        let config = config(.anthropic, effort: .low)
+        func parts(_ thread: MessageThread?) throws -> (URLRequest, [String: Any]) {
+            let request = try ServiceWire.request(config, instructions: "rules", turns: turns, thread: thread)
+            return (request, jsonBody(request))
+        }
+        let first = try parts(.new), next = try parts(.after("msg_1")), plain = try parts(nil)
+        XCTAssertEqual(first.1["thread"] as? [String: String], ["type": "create"])
+        XCTAssertNotNil(first.1["system"])
+        XCTAssertEqual(next.1["thread"] as? [String: String], ["type": "continue", "previous_message_id": "msg_1"])
+        XCTAssertNil(next.1["system"], "a thread that goes on refuses the instructions")
+        for key in ["model", "output_config", "cache_control"] { XCTAssertEqual(first.1[key] as? NSObject, next.1[key] as? NSObject, key) }
+        for request in [first.0, next.0] { XCTAssertEqual(request.value(forHTTPHeaderField: "anthropic-beta"), "message-threads-2026-08-12") }
+        XCTAssertNil(plain.0.value(forHTTPHeaderField: "anthropic-beta"))
+        XCTAssertNil(plain.1["thread"])
+        XCTAssertFalse(String(decoding: try XCTUnwrap(first.0.httpBody), as: UTF8.self).components(separatedBy: "cache_control").count > 3)
+    }
+
+    func testALostThreadIsToldApartFromAMissingModel() async throws {
+        func failure(_ body: String) async throws -> ProviderError? {
+            let transport = FakeTransport(json: body, status: 404)
+            return await collect(try ServiceClient(config: config(.anthropic), transport: transport).stream(instructions: "", turns: turns, thread: .after("m"))).1
+        }
+        let lost = try await failure(#"{"type":"error","error":{"type":"not_found_error","message":"x","details":{"error_code":"thread_not_found"}}}"#)
+        XCTAssertEqual(lost, .threadRefused("thread_not_found"))
+        let missing = try await failure(#"{"type":"error","error":{"type":"not_found_error","message":"thread_ model"}}"#)
+        XCTAssertEqual(missing, .modelNotFound)
+    }
+
+    /// Fields that are only a convenience are left out for a server that refuses them, from then on.
+    func testAServerThatRefusesTheExtras() async throws {
+        RefusedFields.reset()
+        defer { RefusedFields.reset() }
+        let good = FakeTransport(chunks: ["data: {\"choices\":[{\"delta\":{\"content\":\"a\"},\"finish_reason\":\"stop\"}]}\n\n"])
+        let transport = SequenceTransport([FakeTransport(json: "{}", status: 400), good])
+        let client = try ServiceClient(config: config(.ollama, key: nil), transport: transport)
+        for _ in 1...2 {
+            let (events, error) = await collect(client.stream(instructions: "", turns: turns))
+            XCTAssertEqual(events, [.delta("a"), .completed])
+            XCTAssertNil(error)
+        }
+        let bodies = transport.requests.map { jsonBody($0) }
+        XCTAssertEqual(bodies.map { $0["stream_options"] != nil }, [true, false, false])
+        XCTAssertEqual(bodies.map { $0["reasoning_effort"] as? String }, ["low", nil, nil])
+        XCTAssertEqual(bodies.map { $0["max_tokens"] as? Int }, [4096, 4096, 4096])
+    }
+
+    func testAThoughtThatNeverEndsIsAskedOnceMoreWithout() async throws {
+        RefusedFields.reset()
+        let cut = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"hm\"},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n"
+        let good = "data: {\"choices\":[{\"delta\":{\"content\":\"a\"},\"finish_reason\":\"stop\"}]}\n\n"
+        let transport = SequenceTransport([FakeTransport(chunks: [cut]), FakeTransport(chunks: [good])])
+        let answer = await collect(try ServiceClient(config: config(.lmStudio, key: nil), transport: transport).stream(instructions: "", turns: turns))
+        XCTAssertEqual(answer.0, [.delta("a"), .completed])
+        XCTAssertEqual(transport.requests.map { jsonBody($0)["reasoning_effort"] as? String }, ["low", "none"])
+        let stuck = SequenceTransport([FakeTransport(chunks: [cut])])
+        let nothing = await collect(try ServiceClient(config: config(.lmStudio, key: nil), transport: stuck).stream(instructions: "", turns: turns))
+        XCTAssertEqual(nothing.1, .outOfRoom)
+        XCTAssertEqual(stuck.requests.count, 2)
+    }
+
+    func testALocalServerThatDoesNotRun() async throws {
+        let transport = FakeTransport(openError: URLError(.cannotConnectToHost))
+        let answer = await collect(try ServiceClient(config: config(.ollama, key: nil), transport: transport).stream(instructions: "", turns: turns))
+        XCTAssertEqual(answer.1, .unreachable("localhost:11434"))
+    }
+
     func testAStreamThatGoesWrong() async throws {
         let lost = try await reply(.ollama, [#"{"choices":[{"delta":{"content":"a"}}]}"#], key: nil)
         XCTAssertEqual(lost.1, .streamEnded)
