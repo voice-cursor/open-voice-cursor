@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Several commands on one line, as local models sometimes write them, are read in their order instead of being refused.
+
+### Documentation
+
+- What Claude and local Qwen models did in real tasks, and which local model to try.
+
 ## [0.2.0] - 2026-12-28
 
 ### Changed

@@ -93,13 +93,14 @@ Press **Esc** at any time to pause. The [setup guide](docs/setup.md) covers voic
 | Service | What you need | Status |
 | --- | --- | --- |
 | OpenAI | An API key | Default, with `gpt-6.1-terra` |
-| Anthropic | An API key | Experimental |
+| Anthropic | An API key | Works with Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 |
 | Google Gemini | An API key | Experimental |
 | OpenRouter | An API key | Experimental |
-| Ollama, LM Studio | A local model that can see pictures | Experimental |
+| Ollama | A local model that can see pictures | Experimental: [simple requests only](docs/setup.md#which-local-model) |
+| LM Studio | A local model that can see pictures | Experimental |
 | Any server with a compatible API | Its address | Experimental |
 
-*Experimental* means that the new engine has been tested with it only against simulated services so far. A model has to pass a check with a test picture before it is used. If you try one, [tell us how it went](https://github.com/voice-cursor/open-voice-cursor/issues).
+*Experimental* means not to rely on it yet. Ollama has run real tasks, but local models of a size for a 24 GB Mac managed only the simplest. The others have been tested only against simulated services so far. A model has to pass a check with a test picture before it is used. If you try one, [tell us how it went](https://github.com/voice-cursor/open-voice-cursor/issues).
 
 Speech has a model of its own: OpenAI, Google Gemini, Deepgram, ElevenLabs, or macOS speech recognition on macOS 26 and later. [Set up a model](docs/setup.md#model-services) · [Choose a voice model](docs/setup.md#voice-models)
 
