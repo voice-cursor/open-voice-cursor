@@ -1,0 +1,27 @@
+import SwiftUI
+
+/// Where the workbench stands.
+@MainActor final class BenchPlace: ObservableObject {
+    enum Page: Equatable { case home, tasks, task(String), tools, tool(String), settings }
+    enum Tab: String, CaseIterable { case commands = "Commands", prompts = "Prompts" }
+
+    @Published var page = Page.home
+    @Published var settings = SettingsPage.general
+    @Published var tab = Tab.commands
+    @Published var draft = ""
+    @Published var filter: TaskFilter = .all
+    @Published var search = ""
+    /// The step of the setup that is open. It stays until the user presses its last button.
+    @Published var setup: SetupStep?
+
+    var title: String {
+        switch page {
+        case .home: return "Home"
+        case .tasks, .task: return "Tasks"
+        case .tools, .tool: return "Tools"
+        case .settings: return "Settings"
+        }
+    }
+
+    func show(_ page: SettingsPage) { (settings, self.page) = (page, .settings) }
+}

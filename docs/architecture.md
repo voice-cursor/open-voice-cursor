@@ -1,73 +1,95 @@
-# Architecture and Task Flow
+# Architecture
 
-Open Voice Cursor is a single native Swift macOS menu-bar app built around `LiveBrain`, OpenAI Responses or Claude Messages tasks, and OpenAI Realtime voice transcription. It uses Apple frameworks and the Swift standard library only, with no third-party Swift packages, no CLI, and no offline demo product.
+Open Voice Cursor is one native macOS app in Swift. It uses Apple frameworks and the Swift standard library, with no third-party packages, no backend and no helper process.
+
+## Modules
+
+```mermaid
+flowchart TD
+    App["OpenVoiceCursorApp<br/>windows, settings, tasks"] --> Engine["LiveEngine<br/>one live session"]
+    App --> Mac["MacDesktop<br/>permissions"]
+    App --> Providers["Providers<br/>model and voice services"]
+    Engine --> Logic["LiveExecution<br/>pure logic"]
+    Engine --> Providers
+```
+
+| Module | What it does | What it must not do |
+| --- | --- | --- |
+| `OpenVoiceCursorApp` | The window, Viki, settings, keys, the list of tasks, and the start and end of a session | Send input or talk to a model during a task |
+| `LiveEngine` | Runs a session: screen, model connection, input, speech, drawings. `EngineSession` is the way in | Know about the app's windows or settings file |
+| `LiveExecution` | What a session decides without the operating system: commands, words heard, tasks, recovery | Import AppKit or use the network |
+| `Providers` | Model and voice services: addresses, protocols, keys in requests, checks | Know what a task is |
+| `MacDesktop` | macOS permissions, and whether macOS still lets the app see the user's input | Send input |
+
+Dependencies point one way, and `Package.swift` enforces them.
+
+## Where things are
+
+```text
+Sources/
+  OpenVoiceCursorApp/
+    App/         Launch, menus, the shortcut, AppModel (the state every view reads)
+    Session/     EngineRun joins the app to LiveEngine; events, task log, recordings
+    Services/    The model and voice services the user has connected
+    Storage/     Settings file, Keychain, task history
+    System/      Permissions and the Backend protocol, which tests replace
+    Viki/        The panel at the top right
+    Workbench/   The window: Home, Tasks, Tools, Settings, Setup
+  LiveEngine/
+    Session/     EngineSession, the loop (EngineDesktop), requests as you speak (EnginePlans)
+    Model/       The prompt (EngineInstructions), requests, connections
+    Screen/      Pictures of the displays, windows, installed apps
+    Input/       Pointer, keys, text, drags
+    Speech/      Microphone to words, answers read aloud
+    Overlay/     What the model draws on the screen
+  LiveExecution/ Commands/, Speech/, Tasks/, Transport/
+  Providers/     Models/, Check/, Speech/, Transport/
+  MacDesktop/
+Tests/           One test target for each module
+Benchmarks/      Real tasks on a real desktop, run by hand
+```
 
 ## How a task runs
 
 ```mermaid
-flowchart TD
-    T["Type a Task"] --> C["Task and recent context"]
-    V["Talk"] -->|audio| R["OpenAI realtime transcription"]
-    R -->|text| C
-    M["Main display"] -->|local frames| F["ScreenCaptureKit"]
-    F -->|current screenshot each turn, earlier ones on a fresh context| P["OpenAI Responses API or Claude Messages API"]
-    C --> P
-    P -->|streamed text| L["Parse one action line"]
-    L --> G["Check target and local policy"]
-    F -->|latest pixels| G
-    G -->|rejected| C
-    G -->|passed| B["Check task is still active"]
-    S["Stop, takeover or new words"] -->|cancel| B
-    B -->|active| E["macOS input"]
-    E --> M
+flowchart LR
+    Mic["Microphone"] --> Words["Voice service"]
+    Words -->|words so far| Plans["EnginePlans"]
+    Typed["Typed request"] --> Plans
+    Screen["Newest picture"] --> Plans
+    Plans -->|request| Model["Model"]
+    Model -->|one command a line| Queue["EngineSubmission"]
+    Queue --> Input["Mouse and keyboard"]
+    Input -->|what was sent| Plans
 ```
 
-### Streaming and pre-click verification
+1. **Words arrive while the user speaks.** `EngineEar` streams speech to the voice service. `DesktopHearing` keeps track of which words have stopped changing.
+2. **The model is asked early.** `EnginePlans` sends the words so far with the newest picture. It does not judge what the words mean; the prompt leaves that to the model.
+3. **Commands run as they stream.** A reply is a list of JSON arrays, one on each line. `DesktopLines` hands over each line once it is whole, `DesktopStep` decodes it, and `EngineSubmission` carries it out while the rest is still being written.
+4. **The result goes back.** The next request carries a new picture and a list of what was sent. *Sent* means that macOS took the input, not that it worked.
+5. **The model ends the task** with `done`, `answer`, `ask`, `cancel` or `unfinished`. After `unfinished` it is sent back up to twice to try another way, thinking one step harder. Then the user is told what is missing.
 
-- `LiveBrain` reads complete action lines as they stream from the OpenAI Responses API. Turns within one task share a WebSocket and send only what is new, falling back to HTTPS when the WebSocket path is unavailable. The WebSocket opens with the session. If it is gone, opening the task field, holding the talk key or turning on hands-free connects again without sending a request.
-- With Claude, `ClaudeThread` takes the place of the WebSocket: a task is a message thread over HTTPS, and each request names the reply it goes on from and sends only what is new. A thread that cannot go on is replaced by a new one with the whole context, and a server that refuses threads gets plain requests.
-- Open Voice Cursor can begin checking one parsed action against the latest local ScreenCaptureKit frame while the model is still streaming the next line.
-- Before clicking, Open Voice Cursor compares the window at the target coordinates and the pixels around the proposed click with what the model saw. If the window changed or enough pixels differ, it drops the click and the rest of that response so the next turn can re-read the screen. Open Voice Cursor's own windows are not in the picture, so they are left out of what the model saw; one that covers the target now still refuses the click.
-- A command runs even when Accessibility cannot read its target or the focused field, and nobody is asked to approve it. The task log marks it `unreadable`. Blocked apps and shortcuts, Open Voice Cursor's own windows, secure input, the display, the windows, the pixels at a click, the app in front and how much of the screen changed are still checked. Whether the keyboard is still in the same field is checked only if that field could be read when the model looked or when an earlier key of the reply was sent. In an app without Accessibility a password field cannot be recognized unless secure input is on. Before typing into a field it cannot read, Open Voice Cursor asks the app once for its accessibility tree and waits up to 0.3 seconds for it.
-- Stop, takeover, speech, new words, and the end of a session advance the ticket of `LiveGate`, which voids every older post, including late callbacks, and releases a held mouse button.
+## Design decisions
 
-### Words and meaning
+- **The model decides, the host carries out.** The host has no word lists, no rules for single apps, and no check of a target before a click. [What this means for safety](privacy-and-safety.md#safety-and-limits)
+- **The user comes first.** `Esc` pauses the task, and twice within a second stops it. A click, scroll or key of the user drops what was planned, and the task goes on from a new picture once their hands have been still for 0.7 seconds.
+- **Old replies cannot act.** Each turn has its own token. Stopping, pausing or ending the session replaces it, which voids late callbacks and releases every held key and button.
+- **Errors are news for the model.** A refused input or an unreadable reply is reported in the next request. Only a missing permission, a refusal by the service or a connection that stays lost stops a task.
+- **One connection with OpenAI.** The session stays on one WebSocket, and each request sends only what is new. `EngineReadyLine` opens it ahead with the fixed instructions. Other services get the session again with each request (`EngineServiceLink`).
 
-- There are two ways in, and they differ in who decides where a sentence ends. The talk key uses `gpt-live-transcribe` without turn detection: the release ends the sentence, and the app commits it. Hands-free uses `gpt-transcribe` with semantic turn detection (`semantic_vad`, eagerness `high`) and near-field noise reduction: every piece of microphone sound is streamed, and the service says when speech starts, when it stops and which item it committed. The app holds input at the start, delivers transcripts in spoken order, and decides nothing from loudness. The level meter alone reads the loudness.
-- The transcription models only transcribe and detect the language themselves. `SpeechHints` gives it the languages and keyboards set up in macOS and the names of open apps. They go out with the first hold over a connection, before its sound, and again before a later one when other apps are open; hands-free sends them when it is turned on. They are hints, not limits: speech in a language that is not among them is still transcribed. If the service refuses them, the session goes on without, or with those it took before. Nothing in the app looks for stop words or judges a language.
-- The task model decides what words mean. `cancel_current_task` ends the work, is bound to the newest words, and is ignored when anything newer has happened. Clicking a Cancel button is ordinary work.
-- Local control needs no model: the start of speech holds input at once, and **Stop** in the menu bar ends a task and Esc pauses it. Nothing else the user does with the mouse or keyboard in another app pauses it.
-- The model gets only whole sentences. Partial transcripts are never planned on. A lost transcript pauses the task instead of letting old input go on. So does one whose partial transcript had words and whose end had none. Sound without any words only ends the hold, hands-free also when the service keeps a sentence open for eight seconds, and words that come after all hold again: the task goes on with a new request from a new picture, and what speech voided stays void.
-- The talk key is read on the takeover tap and is no takeover itself. A session starts with the microphone closed. Pressing the key holds input and opens the microphone at once; sound is uploaded only once the key has been down for 0.2 seconds. The microphone closes 0.15 seconds after the release, so the last word is whole. If microphone access is already granted, the transcription connection opens with the session, so a press need not wait for one. Until a hold it carries only the model and the audio format: no sound and no hints.
-- An unused connection is asked for a sign of life every 15 seconds, and nothing else wakes it. It is replaced when a ping fails or is not answered, after the Mac has slept, and five minutes before it expires, which is after an hour unless the service says otherwise; never in the middle of a sentence. One that had lasted five minutes is replaced at once. Otherwise the wait is 15 seconds and doubles up to five minutes. After a rejected key, a model the key may not use or a used-up quota, nothing is opened before the next press. A press that finds no connection, or one silent for 20 seconds, opens its own; its sound is kept and sent once the connection is ready. One that is lost during a tap or a shortcut changes nothing for a running task.
-- Hands-free is the user's choice and has its own connection. It replaces it between two sentences five minutes before it expires and after the Mac has slept, sending the sound since the last sentence ended again, at most its last second, so a sentence that was just beginning is whole. A connection lost between sentences after the Mac has slept or close to expiry is replaced the same way. Otherwise it connects again once by itself when the connection is lost between sentences; a second loss within five minutes, counting time asleep, a loss in the middle of a sentence or a replacement that does not open turns it off with an error and stops what the sentence held. Turning it off closes the microphone at once and commits a sentence still being said; what was said is delivered, then the connection closes. Words begun in about the last half second can be missed, because the service has not yet heard them as speech; the talk key gets the microphone back at once, and hands-free opens again only after the old connection is over. The key opens no second microphone and has no connection ready until hands-free is off. Only one of the two has the microphone at a time. Another key or a click while it is held makes it a shortcut and drops what was being said.
-- Words are open to takeover from the moment `LiveGate` takes them, before the main thread hears of them. **Continue** and typed words void everything said before, in the same step that voids old input. That includes speech already queued in `LiveBrain`: until a request has used a paused task, the paused task is what Continue goes on with.
+## Common changes
 
-### Interruptions and results
-
-- `Ledger` lists each command with its own number and whether it is queued, sent, partly sent, refused, cancelled or verified. `sent` only means that macOS took the input.
-- A pause keeps the ledger. **Continue** makes a new request from a new picture with that list; the instruction is not submitted again and old commands are gone.
-- A `done` that comes with unseen input is checked once more on a newer picture, or against the very field the text was typed into. During that check no input is sent. The check takes at most three requests, whether it looks again because the model asked to wait or inspect or because a quarter or more of the screen changed while the model answered. A `done` for which nothing was sent is also looked at again when the screen changed that much meanwhile, at most twice in a task. A stalled capture or an unclear picture ends as not verified.
-- `answer` ends a task with text for the user and is not checked on another picture. It appears in a bubble next to the point the model gave, or under the capsule without one, until the user closes it, something else has to be said or the session ends. The bubble never takes the keyboard, and like every window of Open Voice Cursor it is in no picture.
-- `note` keeps what the model has read while it scrolls or switches apps, as a request carries the current picture and at most three earlier ones. Notes live in the ledger, at most 600 characters each and 6,000 together, and every full request carries them, so they outlast the summary of a long task and a pause, and go with the task. `notes_rewrite` replaces them all with a shorter version. A note is one line and commands may follow it, but it can quote the screen: once a later line of the reply reads as prose or as a list item, nothing from there on runs. Logs hold only the length of notes and answers.
-- Nothing on the screen cancels a request. Each turn takes the newest picture, asks once and runs the reply as it streams. What has changed since the picture is looked at right before each command is sent, and a refused command drops the rest of the reply. A click is checked against the window and the pixels at its point. A key is checked against the app in front, the element that has the keyboard, new windows of that app, and whether a quarter or more of the screen is different. When `open_app` brings another app to the front, the first key after it in the same reply is not compared with the screen and windows from before the app opened, only with that app being in front; later keys are compared with what that first key found. These first keys therefore go to the app without another look at the screen, even if it shows something the model did not expect on launch; password fields, secure input and blocked apps still refuse them. Any later line of that reply with a point, also an `inspect` or `answer`, ends the reply, because the point is from the picture before the app opened. An `open_app` for the app already in front excuses nothing. After three keys in a row held back because that much of the screen had changed, the task stops and says so.
-- The context holds the instructions, the ledger and recent steps, the app in front and the role of the focused element, and the newest picture, plus earlier screens when it starts over. Long tasks are summarized. No Accessibility tree is sent.
-- A chained request goes on from the model's last reply and uploads only its new pictures: the current screen and any `inspect` part. One context holds at most six `input_image`s; a request that would go past that starts over instead. A refused command or a wait the screen cut short keeps the chain: on the WebSocket the end of the reply is awaited for at most 150 ms, and the next request says which lines did not run. Speech, new words, a stop or a takeover leave no chain, also when the rest of the reply arrives later.
-- A request that starts over, after six pictures, on a new connection, after a retry or over HTTPS, shows up to three earlier screens of the task: the last two of other apps and one other page of the app in front, oldest first, as the same JPEGs that were uploaded before. With the current screen and an `inspect` part that is at most five pictures. A screen counts as another one when at least a tenth of it differs, so quick work on one screen, such as a target grid or a game board, carries none. Screens taken while a blocked app was in front are not kept. Only the JPEG and its signature are kept, and they are dropped when the task ends or pauses and with new words.
-- After a reply that brought another app to the front, the next picture waits until nothing has moved for 120 ms, at most 800 ms, so a window that is still flying in is not what the model aims at.
-- After four turns in a row that only switched apps, with no other input and no note, the results tell the model so, once.
-- When the screen capture fails, its own thread drops the picture and closes the gate for good. The app then ends the session and Talk, and only **Start Now** begins again.
-- `inspect` adds a region cut from the original capture, because the model's overview has a long edge of 1280 pixels.
-- `Steering.swift` is an experiment with `response.steer`, tested offline only. It is off and nothing in the app uses it.
-
-## Package layout
-
-| Target | Responsibility |
+| To change | Start in |
 | --- | --- |
-| `Sources/SkySteerApp` | Setup (`Connect OpenAI`), menu bar, explicit start of Execute, floating capsule, and Task History UI. |
-| `Sources/LiveBrain` | OpenAI Responses requests (WebSocket with HTTPS fallback), Claude Messages requests (message threads), connection warm-up, action-line parser, pre-click screen/window/pixel target checks, Accessibility password-field and secure-input checks, action ledger, and input gate. |
-| `Sources/Providers` | OpenAI model verification, warm-up throttling, and OpenAI Realtime voice transcription. |
-| `Sources/MacDesktop` | macOS permissions, takeover monitoring through an event tap that passes every event on unchanged, and `CGEvent` mouse/keyboard synthesis. |
-| `Sources/SkySteerCore` | Shared domain contracts (commands, desktop/window metadata, frames, events, rejections) and static hard-line policy lists (blocked app bundle IDs and the log out and lock screen key chords). |
+| What the model is told | `LiveEngine/Model/EngineInstructions.swift`. Measure it with [Benchmarks](../Benchmarks/README.md) |
+| A command the model can send | `LiveExecution/Commands/DesktopStep.swift`, then `LiveEngine/Session/EngineSubmission.swift` and the prompt |
+| A model service | `Providers/Models/ModelService.swift` |
+| A model's price | `Providers/Models/ModelPrice.swift` |
+| A voice service | `Providers/Speech/VoiceService.swift` and `VoiceDialects.swift` |
+| A setting | `OpenVoiceCursorApp/Storage/Preferences.swift` and `Workbench/Settings/Setting.swift` |
 
-Unit tests in `Tests/` mirror these five targets and run completely offline using fake screens, fake models, and fake input sinks. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) for development commands and safety red lines.
+## Tests
+
+`swift test` runs offline. The app reaches the system only through the `Backend` and `LiveRun` protocols, and services only through `HTTPTransport`, `VoiceWire` and `TranscriptionSocket`, so tests put fakes there. The parts of `LiveEngine` that capture the screen and send input have no unit tests; `Benchmarks/` exercises them on a real desktop.
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for commands and rules.

@@ -1,26 +1,31 @@
-// swift-tools-version: 5.10
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
-    name: "SkySteer",
+    name: "OpenVoiceCursor",
     platforms: [.macOS(.v14)],
     products: [
-        .library(name: "SkySteerCore", targets: ["SkySteerCore"]),
-        .library(name: "MacDesktop", targets: ["MacDesktop"]),
-        .library(name: "Providers", targets: ["Providers"]),
-        .library(name: "LiveBrain", targets: ["LiveBrain"]),
-        .executable(name: "SkySteerApp", targets: ["SkySteerApp"]),
+        .executable(name: "OpenVoiceCursorApp", targets: ["OpenVoiceCursorApp"]),
     ],
     targets: [
-        .target(name: "SkySteerCore"),
-        .target(name: "MacDesktop", dependencies: ["SkySteerCore"]),
-        .target(name: "Providers", dependencies: ["SkySteerCore"]),
-        .target(name: "LiveBrain", dependencies: ["SkySteerCore", "Providers"]),
-        .executableTarget(name: "SkySteerApp", dependencies: ["SkySteerCore", "MacDesktop", "Providers", "LiveBrain"]),
-        .testTarget(name: "CoreTests", dependencies: ["SkySteerCore"]),
-        .testTarget(name: "MacTests", dependencies: ["MacDesktop", "SkySteerCore"]),
-        .testTarget(name: "ProviderTests", dependencies: ["Providers", "SkySteerCore"]),
-        .testTarget(name: "LiveBrainTests", dependencies: ["LiveBrain", "Providers", "SkySteerCore"]),
-        .testTarget(name: "AppTests", dependencies: ["SkySteerApp", "SkySteerCore"]),
-    ]
+        // The app: windows, settings, permissions and the life of a session.
+        .executableTarget(name: "OpenVoiceCursorApp", dependencies: ["LiveEngine", "MacDesktop", "Providers"]),
+        // A live session: pictures, the model's connection, the microphone's words and real input.
+        .target(name: "LiveEngine", dependencies: ["LiveExecution", "Providers"],
+                swiftSettings: [.defaultIsolation(MainActor.self)]),
+        // What a live session decides without the operating system: commands, words heard, tasks, recovery.
+        .target(name: "LiveExecution"),
+        // Model and voice services: what they are, how to reach them and whether they work.
+        .target(name: "Providers"),
+        // macOS permissions, and whether macOS still lets the app see the user's input.
+        .target(name: "MacDesktop"),
+
+        .testTarget(name: "OpenVoiceCursorAppTests", dependencies: ["OpenVoiceCursorApp", "LiveEngine", "Providers"]),
+        .testTarget(name: "LiveEngineTests", dependencies: ["LiveEngine", "LiveExecution", "Providers"],
+                    swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .testTarget(name: "LiveExecutionTests", dependencies: ["LiveExecution"]),
+        .testTarget(name: "ProvidersTests", dependencies: ["Providers"]),
+        .testTarget(name: "MacDesktopTests", dependencies: ["MacDesktop"]),
+    ],
+    swiftLanguageModes: [.v5]
 )

@@ -14,11 +14,10 @@
 
 ## Scope
 
-- [ ] `live` (`LiveBrain`)
-- [ ] `app` (`SkySteerApp` / `Support`)
+- [ ] `live` (`LiveEngine` / `LiveExecution`)
+- [ ] `app` (`OpenVoiceCursorApp` / `Support`)
 - [ ] `mac` (`MacDesktop`)
 - [ ] `providers` (`Providers`)
-- [ ] `core` (`SkySteerCore`)
 - [ ] `scripts` (`Scripts`)
 - [ ] `docs`
 
@@ -26,16 +25,17 @@
 
 <!-- List the exact offline commands you ran. -->
 
-- [ ] `unset OPENAI_API_KEY SKYSTEER_LIVE_OPENAI && swift build` passes
-- [ ] `unset OPENAI_API_KEY SKYSTEER_LIVE_OPENAI && swift test` passes offline (no network, no real desktop capture, no OS input injection)
-- [ ] `CODESIGN_IDENTITY=- Scripts/package.sh --skip-cli` succeeds (if app or packaging changed)
+- [ ] `unset OPENAI_API_KEY OVC_LIVE_OPENAI && swift build` passes
+- [ ] `unset OPENAI_API_KEY OVC_LIVE_OPENAI && swift test` passes offline (no network, no real desktop capture, no OS input injection)
+- [ ] `CODESIGN_IDENTITY=- Scripts/package.sh` succeeds (if app or packaging changed)
 - [ ] Manual verification performed (if UI or macOS integration changed — describe macOS version and setup, or note not run)
 
 ## Safety and Privacy Checklist
 
 - [ ] No API keys, tokens, user paths, raw logs, screenshots, audio, transcripts, or task content committed
-- [ ] No weakening or bypass of blocked apps, blocked shortcuts, password-field checks, target/pixel checks, or takeover stop paths
-- [ ] Stop, takeover, and new tasks invalidate pending input (including late callbacks)
+- [ ] Only the user's own press starts real input
+- [ ] `Esc`, Stop and the end of a session void pending input (including late callbacks) and release held keys and buttons
+- [ ] No word lists, app special cases or claims of checks the engine does not make
 - [ ] No remote telemetry or external Swift dependencies added
 - [ ] All code, comments, UI strings, logs, and docs are in English
 - [ ] `CHANGELOG.md` updated under `## [Unreleased]` (if user-visible)

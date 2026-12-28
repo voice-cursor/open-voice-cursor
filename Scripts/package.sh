@@ -3,11 +3,10 @@ set -euo pipefail
 
 # Build and assemble a locally double-clickable Open Voice Cursor.app bundle.
 # Usage:
-#   Scripts/package.sh [--out <dir>] [--open] [--skip-cli]
-# --skip-cli is accepted for older callers and does nothing: there is no CLI to build.
+#   Scripts/package.sh [--out <dir>] [--open]
 # Environment:
 #   CODESIGN_IDENTITY   Signing identity passed to codesign. Defaults to auto-detecting a
-#                       valid "SkySteer Local Development", "Apple Development", or
+#                       valid "Open Voice Cursor Local Development", "Apple Development", or
 #                       "Developer ID Application" certificate (so macOS preserves TCC
 #                       permissions across rebuilds), falling back to "-" (ad-hoc).
 
@@ -26,11 +25,8 @@ while [[ $# -gt 0 ]]; do
       OPEN_AFTER=1
       shift
       ;;
-    --skip-cli)
-      shift
-      ;;
     -h|--help)
-      sed -n '4,12s/^# //p' "$0"
+      sed -n '4,11s/^# //p' "$0"
       exit 0
       ;;
     *)
@@ -42,11 +38,11 @@ done
 
 cd "$ROOT_DIR"
 
-echo "[1/5] Building SkySteerApp (release)..."
-swift build -c release --product SkySteerApp
+echo "[1/5] Building OpenVoiceCursorApp (release)..."
+swift build -c release --product OpenVoiceCursorApp
 
 BIN_DIR="$(swift build -c release --show-bin-path)"
-APP_BIN="${BIN_DIR}/SkySteerApp"
+APP_BIN="${BIN_DIR}/OpenVoiceCursorApp"
 
 if [[ ! -x "$APP_BIN" ]]; then
   echo "Error: release binary not found at $APP_BIN" >&2
@@ -62,54 +58,11 @@ echo "[2/5] Assembling ${APP_BUNDLE}..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
-cp "$APP_BIN" "${MACOS_DIR}/SkySteerApp"
-chmod +x "${MACOS_DIR}/SkySteerApp"
+cp "$APP_BIN" "${MACOS_DIR}/OpenVoiceCursorApp"
+chmod +x "${MACOS_DIR}/OpenVoiceCursorApp"
 printf 'APPL????' > "${CONTENTS_DIR}/PkgInfo"
 
-if [[ -f "${ROOT_DIR}/Support/Info.plist" ]]; then
-  echo "      Using Support/Info.plist"
-  cp "${ROOT_DIR}/Support/Info.plist" "${CONTENTS_DIR}/Info.plist"
-else
-  echo "      Support/Info.plist not found; generating default Info.plist"
-  cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key>
-  <string>en</string>
-  <key>CFBundleDisplayName</key>
-  <string>Open Voice Cursor</string>
-  <key>CFBundleExecutable</key>
-  <string>SkySteerApp</string>
-  <key>CFBundleIconFile</key>
-  <string>AppIcon</string>
-  <key>CFBundleIdentifier</key>
-  <string>io.github.withalignai.skysteer</string>
-  <key>CFBundleInfoDictionaryVersion</key>
-  <string>6.0</string>
-  <key>CFBundleName</key>
-  <string>Open Voice Cursor</string>
-  <key>CFBundlePackageType</key>
-  <string>APPL</string>
-  <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
-  <key>CFBundleVersion</key>
-  <string>1</string>
-  <key>LSMinimumSystemVersion</key>
-  <string>14.0</string>
-  <key>LSUIElement</key>
-  <true/>
-  <key>NSHighResolutionCapable</key>
-  <true/>
-  <key>NSScreenCaptureUsageDescription</key>
-  <string>Open Voice Cursor captures your main display to plan and verify actions before clicking.</string>
-  <key>NSMicrophoneUsageDescription</key>
-  <string>Open Voice Cursor uses the microphone only when you talk to issue voice commands.</string>
-</dict>
-</plist>
-PLIST
-fi
+cp "${ROOT_DIR}/Support/Info.plist" "${CONTENTS_DIR}/Info.plist"
 
 if [[ -d "${ROOT_DIR}/Support/Assets" ]]; then
   echo "      Copying Support/Assets into Contents/Resources"
@@ -125,14 +78,14 @@ if git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   fi
 fi
 echo "      Build revision: ${REVISION}"
-/usr/libexec/PlistBuddy -c "Delete :SkySteerRevision" "${CONTENTS_DIR}/Info.plist" >/dev/null 2>&1 || true
-/usr/libexec/PlistBuddy -c "Add :SkySteerRevision string ${REVISION}" "${CONTENTS_DIR}/Info.plist"
+/usr/libexec/PlistBuddy -c "Delete :OpenVoiceCursorRevision" "${CONTENTS_DIR}/Info.plist" >/dev/null 2>&1 || true
+/usr/libexec/PlistBuddy -c "Add :OpenVoiceCursorRevision string ${REVISION}" "${CONTENTS_DIR}/Info.plist"
 
 echo "[3/5] Validating Info.plist..."
 plutil -lint "${CONTENTS_DIR}/Info.plist"
 
-BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${CONTENTS_DIR}/Info.plist" 2>/dev/null || echo 'io.github.withalignai.skysteer')"
-BUNDLE_EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${CONTENTS_DIR}/Info.plist" 2>/dev/null || echo 'SkySteerApp')"
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${CONTENTS_DIR}/Info.plist" 2>/dev/null || echo 'io.github.withalignai.openvoicecursor')"
+BUNDLE_EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${CONTENTS_DIR}/Info.plist" 2>/dev/null || echo 'OpenVoiceCursorApp')"
 
 if [[ ! -x "${MACOS_DIR}/${BUNDLE_EXEC}" ]]; then
   echo "Error: CFBundleExecutable '${BUNDLE_EXEC}' does not exist or is not executable in ${MACOS_DIR}" >&2
@@ -152,7 +105,7 @@ list_signing_candidates() {
       last = index(rest, "\"")
       name = substr(rest, 1, last - 1)
       tier = 0
-      if (name == "SkySteer Local Development") {
+      if (name == "Open Voice Cursor Local Development") {
         tier = 1
       } else if (index(name, "Apple Development:") == 1) {
         tier = 2
@@ -224,7 +177,7 @@ codesign --verify --deep --strict "$APP_BUNDLE"
 file "${MACOS_DIR}/${BUNDLE_EXEC}"
 if [[ "$SIGN_IDENTITY" == "-" ]]; then
   echo "Note: ad-hoc signing changes the app's code hash on every rebuild, so macOS will ask for permissions again."
-  echo "      Use an Apple Development certificate, create a 'SkySteer Local Development' Code Signing certificate in Keychain Access, or set CODESIGN_IDENTITY."
+  echo "      Use an Apple Development certificate, create a 'Open Voice Cursor Local Development' Code Signing certificate in Keychain Access, or set CODESIGN_IDENTITY."
 fi
 
 echo ""
