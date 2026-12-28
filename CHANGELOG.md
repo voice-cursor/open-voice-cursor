@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **New window.** Open Voice Cursor is now a Dock app with one window: **Home** to start by voice or with a typed request, **Tasks**, and **Settings** with a search. It replaces the setup window, **Start Now** and Task History, and steps aside when a session starts.
 - **Viki at the top right** replaces the capsule. With the microphone open you see Viki's face above a small pill; without it, a field to type in. Clicking Viki, or the shortcut **⌃ Space** (**⌃⌥⌘ R** where macOS uses that), switches between the two. Typing does not end the task: it sends no clicks or keys while the field has the keyboard, and then goes on with your words. Answers appear in a card under Viki.
 - **Allow** for Screen Recording and Accessibility opens System Settings with a card to drag the app from, and first clears a grant left by a build with another signature, which macOS shows as on but does not honor.
+- When System Settings quits the app for a new Screen Recording permission, the app opens again by itself.
 - No talk key any more: in voice the microphone stays open and you just talk. `shortcuts.talk` in the settings file is ignored.
 - When the model wants to end a task that is not fully done, it is sent back up to twice to try another way, thinking one step harder. Only then you are told what is missing.
 - **Tools** page: a card for each tool, and a page with what it does and how to install it. The first is the VoiceCursor Chrome Extension, which is not available yet.

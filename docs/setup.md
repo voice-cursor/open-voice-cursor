@@ -8,7 +8,7 @@ You need your own OpenAI API key with billing and access to an image-capable mod
 
 **A session controls your Mac for real and does not ask before each step.** A step can send, delete or buy something. Start with a blank document, and hide private windows and notifications: screenshots of your displays are sent to OpenAI.
 
-1. Open **Settings → Permissions** and choose **Allow** for **Screen Recording** and **Accessibility**. System Settings opens with a card over it: drag Open Voice Cursor from the card into the list. From macOS 27.3 on, the card says what to switch on instead. macOS may ask to quit and reopen Open Voice Cursor.
+1. Open **Settings → Permissions** and choose **Allow** for **Screen Recording** and **Accessibility**. System Settings opens with a card over it: drag Open Voice Cursor from the card into the list. From macOS 27.3 on, the card says what to switch on instead. macOS may ask to quit and reopen Open Voice Cursor; it comes back by itself.
 2. In the first step of the setup, choose a service and paste your key. **Settings → Models** has the same. If your shell exports `OPENAI_API_KEY`, **Home** and this page offer it: **Use This Key** checks and saves it in one step.
 3. Open a blank TextEdit document, then come back to **Home**. The Dock icon brings the window back.
 4. Type `Type hello in the document.` and press Return, or choose **Tap to start with voice** and say it. The window steps aside and Viki appears at the top right.

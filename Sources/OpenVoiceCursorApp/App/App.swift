@@ -23,6 +23,9 @@ enum OpenVoiceCursorMain {
         var isInFront: @MainActor () -> Bool = { NSApp.isActive }
         var makeWindow: @MainActor (NSViewController) -> NSWindow = { NSWindow(contentViewController: $0) }
         var openRecordings: () -> Void = { AppDelegate.revealRecordings(at: SessionRecorder.defaultFolder) }
+        /// Who asks the app to quit, and how it comes back when that was System Settings.
+        var quitSender: @MainActor () -> String? = { Relaunch.quitSender() }
+        var relaunch: @MainActor () -> Void = { Relaunch.afterQuit() }
         /// The longest wait for the other app to be in front.
         var patience: Duration = .seconds(1)
     }
@@ -108,6 +111,7 @@ enum OpenVoiceCursorMain {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if let sender = desk.quitSender(), Relaunch.settings.contains(sender) { desk.relaunch() }
         guard model.hasLive else { return .terminateNow }
         Task {
             await model.finish()
