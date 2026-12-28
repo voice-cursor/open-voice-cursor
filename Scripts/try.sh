@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build a trial copy without replacing the normal package or using a shell key.
 set -euo pipefail
-unset OPENAI_API_KEY
+unset OPENAI_API_KEY ANTHROPIC_API_KEY
 cd "$(dirname "$0")/.."
 
 if (( $# )); then
@@ -23,4 +23,4 @@ out="$PWD/dist/try"
 Scripts/package.sh --out "$out"
 require_quit
 echo "Starting Open Voice Cursor. Its window opens on Home; the key and permissions are in Settings."
-open --env OPENAI_API_KEY= "$out/Open Voice Cursor.app"
+open --env OPENAI_API_KEY= --env ANTHROPIC_API_KEY= "$out/Open Voice Cursor.app"

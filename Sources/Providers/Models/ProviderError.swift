@@ -22,6 +22,8 @@ public enum ProviderError: Error, Equatable, Sendable {
     case timeout
     case cancelled
     case network
+    /// A local model server could not be reached at the configured loopback address.
+    case unreachable(String)
     /// The stream closed before a terminal event.
     case streamEnded
     case invalidResponse(String)
@@ -49,6 +51,7 @@ public enum ProviderError: Error, Equatable, Sendable {
         case .timeout: return "timeout"
         case .cancelled: return "cancelled"
         case .network: return "network"
+        case .unreachable: return "unreachable"
         case .streamEnded: return "stream_ended"
         case .invalidResponse: return "invalid_response"
         case .refused: return "refused"
@@ -59,7 +62,7 @@ public enum ProviderError: Error, Equatable, Sendable {
     }
 
     /// Converts any thrown error into a `ProviderError` without inspecting user content.
-    public static func from(_ error: Error, cancelled: Bool = false) -> ProviderError {
+    public static func from(_ error: Error, cancelled: Bool = false, localAddress: String? = nil) -> ProviderError {
         if cancelled { return .cancelled }
         if let e = error as? ProviderError { return e }
         if error is CancellationError { return .cancelled }
@@ -72,9 +75,12 @@ public enum ProviderError: Error, Equatable, Sendable {
             case .badServerResponse, .cannotParseResponse, .cannotDecodeContentData, .cannotDecodeRawData:
                 return .invalidResponse("The server sent a response that could not be read.")
             case .networkConnectionLost: return .streamEnded
-            default: return .network
+            default:
+                if let localAddress, !localAddress.isEmpty { return .unreachable(localAddress) }
+                return .network
             }
         }
+        if let localAddress, !localAddress.isEmpty { return .unreachable(localAddress) }
         return .network
     }
 
@@ -84,6 +90,9 @@ public enum ProviderError: Error, Equatable, Sendable {
         let text = String(decoding: body.prefix(65_536), as: UTF8.self)
         switch status {
         case 401: return .unauthorized
+        // Anthropic reports a billing problem as 402, and an empty balance also as a plain 400.
+        case 402: return .quotaExceeded
+        case 400 where text.contains("credit balance is too low"): return .quotaExceeded
         case 403: return .forbidden
         case 404: return .modelNotFound
         case 408: return .timeout
@@ -109,6 +118,7 @@ extension ProviderError {
         case .rateLimited(nil), .server, .timeout: next = "Wait a moment, then try again."
         case .outOfRoom: next = "Give it at least 16,384 tokens on its server, or turn its thinking off with effort none."
         case .network, .streamEnded: next = "Check your connection, then try again."
+        case .unreachable: next = "Make sure the local model server is running, then try again."
         default: next = ""
         }
         return [errorDescription ?? "The model request failed.", next].filter { !$0.isEmpty }.joined(separator: " ")
@@ -118,7 +128,7 @@ extension ProviderError {
 extension ProviderError: LocalizedError {
     public var errorDescription: String? {
         switch self {
-        case .missingKey: return "No API key is set for OpenAI."
+        case .missingKey: return "No API key is set."
         case .invalidConfig(let why): return why
         case .unauthorized: return "The provider rejected the API key (401)."
         case .forbidden: return "The API key is not allowed to use this model or endpoint (403)."
@@ -134,6 +144,7 @@ extension ProviderError: LocalizedError {
         case .timeout: return "The request timed out."
         case .cancelled: return "The request was cancelled."
         case .network: return "The provider could not be reached."
+        case .unreachable(let address): return "The local model server is not reachable at \(address)."
         case .streamEnded: return "The response stream ended early."
         case .invalidResponse(let why): return why
         case .refused(let why): return "The model gave no usable command: \(why)."

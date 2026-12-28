@@ -22,7 +22,7 @@ enum Bench {
     static let strong = Font.system(size: 13, weight: .semibold)
     static let mono = Font.system(size: 12, design: .monospaced)
 
-    static let repository = URL(string: "https://github.com/withalignai/open-voice-cursor")!
+    static let repository = URL(string: "https://github.com/voice-cursor/open-voice-cursor")!
 
     private static func color(_ light: UInt32, _ dark: UInt32) -> Color {
         func solid(_ hex: UInt32) -> NSColor {

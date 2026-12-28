@@ -22,7 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A lost microphone or speech connection is opened again up to five times before the session goes on with typing.
 - A key that has passed its check is not checked again at each launch. A start checks a new key or model by itself.
 - Tasks show each request with its picture, prompt and commands. They stay in memory until you quit; with recording on they are kept on this Mac and listed again at the next launch. The old trace logs are no longer written or read.
-- The app, its repository (`withalignai/open-voice-cursor`), bundle ID, executable, Swift modules and log folder all carry the name Open Voice Cursor now. macOS sees a new app: allow Screen Recording and Accessibility once more, and add your key again.
+- The app, its repository (`voice-cursor/open-voice-cursor`), bundle ID, executable, Swift modules and log folder all carry the name Open Voice Cursor now. macOS sees a new app: allow Screen Recording and Accessibility once more, and add your key again.
 
 ### Added
 

@@ -214,4 +214,4 @@ The README opens with this game next to one Skydive game recorded about two hour
 | Open Voice Cursor `62e62dd` | Quick, `gpt-6.1-terra` | 28.3 s |
 | Skydive | Default | 82.5 s |
 
-Skydive showed a "Slow connection" notice for its whole run. Traffic on this Mac goes through a local proxy, so this run probably understates Skydive. On Speed Grid, Skydive is faster than Open Voice Cursor. The README shows the side-by-side at 3× speed with real-time clocks; [the MP4](assets/2048-vs-skydive.mp4) is at original speed.
+Skydive showed a "Slow connection" notice for its whole run. Traffic on this Mac goes through a local proxy, so this run probably understates Skydive. On Speed Grid, Skydive is faster than Open Voice Cursor. The README shows the side-by-side at 6× speed with real-time clocks; [the MP4](assets/2048-vs-skydive.mp4) is at original speed.

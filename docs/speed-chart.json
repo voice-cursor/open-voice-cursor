@@ -1,6 +1,7 @@
 {
   "source": "docs/arena.md#numbers-used-in-the-readme",
   "targets": 10,
+  "model": "gpt-6.1-terra",
   "agents": [
     {"name": "Skydive (OpenAI)", "medianMs": 704, "hits": 10, "runs": 1, "openSource": false},
     {"name": "Open Voice Cursor", "mode": "Quick", "medianMs": 912, "hits": 10, "runs": 3, "openSource": true},

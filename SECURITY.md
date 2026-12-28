@@ -14,7 +14,7 @@ Once you have a private channel, share reproduction steps, the commit SHA, your 
 
 ## Release Status
 
-Open Voice Cursor is pre-release. Each [GitHub Release](https://github.com/withalignai/open-voice-cursor/releases) has a disk image signed with a Developer ID and notarized by Apple, with its SHA-256 in the release notes. You can also build from source on `main`.
+Open Voice Cursor is pre-release. Each [GitHub Release](https://github.com/voice-cursor/open-voice-cursor/releases) has a disk image signed with a Developer ID and notarized by Apple, with its SHA-256 in the release notes. You can also build from source on `main`.
 
 ## Threat Model and Known Limits
 
