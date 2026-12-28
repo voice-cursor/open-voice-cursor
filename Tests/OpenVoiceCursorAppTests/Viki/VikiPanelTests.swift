@@ -78,8 +78,11 @@ import XCTest
         return (model, makeController(model), backend.runs[0])
     }
 
+    /// Only the test of a forgotten field shortens this, or a slow computer closes the field under the others.
+    private var patience = Duration.seconds(10)
+
     private func makeController(_ model: AppModel) -> HUDPanelController {
-        HUDPanelController(model: model, actions: .init(open: { [unowned self] in opens += 1 }), patience: .milliseconds(200),
+        HUDPanelController(model: model, actions: .init(open: { [unowned self] in opens += 1 }), patience: patience,
                            settle: .milliseconds(1), makePanel: { [unowned self] in
             panel = FakePanel(contentRect: $0, styleMask: $1, backing: .buffered, defer: true)
             return panel
@@ -141,7 +144,7 @@ import XCTest
     private func loseKeyboard(_ viki: HUDPanelController) async throws {
         panel.hasKeyboard = false
         viki.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(300))
     }
 
     func testAnEmptyFieldStaysWhenTheTaskTakesTheKeyboard() async throws {
@@ -187,6 +190,7 @@ import XCTest
     }
 
     func testATaskDoesNotWaitForAForgottenField() async throws {
+        patience = .milliseconds(200)
         let (model, viki, run) = await running(FakeBackend(grants: .execute))
         viki.typeTask()
         try await Task.sleep(for: .milliseconds(500))
@@ -199,6 +203,41 @@ import XCTest
         try await Task.sleep(for: .milliseconds(500))
         XCTAssertFalse(viki.state.typing)
         XCTAssertEqual(run.typing, [true, false])
+    }
+
+    /// The panel can have the keyboard while the field in it does not, and then every letter is lost.
+    func testTheFieldTakesTheLettersAlsoDuringATask() async throws {
+        let (model, viki, run) = await running(FakeBackend(grants: .execute))
+        for text in ["one", "two"] {
+            model.receive(SessionEvent(.started, run: 1), generation: model.generation)
+            model.receive(SessionEvent(.titled, run: 1, note: "Write the numbers"), generation: model.generation)
+            try await Task.sleep(for: .milliseconds(100))
+            viki.typeTask()
+            let editor = try await focusedEditor()
+            editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        }
+        XCTAssertEqual(run.submits, ["one", "two"])
+        // Something in the panel took the letters away from the field.
+        viki.typeTask()
+        _ = try await focusedEditor()
+        panel.makeFirstResponder(nil)
+        XCTAssertFalse(panel.firstResponder is NSTextView)
+        let editor = try await focusedEditor()
+        editor.insertText("three", replacementRange: NSRange(location: NSNotFound, length: 0))
+        editor.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual(run.submits.last, "three")
+    }
+
+    /// Leaves the main actor free while it waits, so the panel can do its part.
+    private func focusedEditor() async throws -> NSTextView {
+        let limit = ContinuousClock.now + .seconds(2)
+        while !(panel.firstResponder is NSTextView), ContinuousClock.now < limit {
+            // A panel on the screen does this by itself.
+            panel.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return try XCTUnwrap(panel.firstResponder as? NSTextView)
     }
 
     func testClosingTheFieldKeepsTheDraftAndSendsNothing() async {

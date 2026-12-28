@@ -178,6 +178,7 @@ struct HUDView: View {
             .onSubmit { panel?.submit() }
             .onExitCommand { panel?.cancelTyping() }
             .onAppear { isFocused = true }
+            .onDisappear { isFocused = false }
             .frame(width: 220)
     }
 

@@ -31,6 +31,7 @@ import SwiftUI
     /// How often the field took the keyboard back since it opened, so that it never fights another app for it.
     private var returns = 0
     private var idle: Task<Void, Never>?
+    private var focusing: Task<Void, Never>?
     /// An empty field closes after this long while a task waits for it.
     private let patience: Duration
     /// The user's click can be reported a moment after the field lost the keyboard to it.
@@ -174,6 +175,13 @@ import SwiftUI
     private func setWriting(_ writing: Bool) {
         state.isWriting = writing
         model.setTyping(writing)
+        focusing?.cancel()
+        focusing = writing ? Task { [weak self] in
+            while !Task.isCancelled {
+                self?.focusField()
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        } : nil
         idle?.cancel()
         idle = writing ? Task { [weak self, patience] in
             while !Task.isCancelled {
@@ -183,6 +191,21 @@ import SwiftUI
                 if isEmpty, model.hud.phase == .working { return cancelTyping() }
             }
         } : nil
+    }
+
+    /// The panel can have the keyboard while the field in it does not: SwiftUI's own focus was seen to fail each time the field
+    /// was opened again, and every letter was lost. So this makes sure that the field has it for as long as it is written in.
+    private func focusField() {
+        guard panel.isKeyWindow, !(panel.firstResponder is NSTextView), let field = Self.field(in: panel.contentView),
+              panel.makeFirstResponder(field) else { return }
+        // Taking the focus selects a draft, and the next letter would replace it.
+        field.currentEditor()?.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0)
+    }
+
+    private static func field(in view: NSView?) -> NSTextField? {
+        guard let view else { return nil }
+        if let field = view as? NSTextField, field.isEditable { return field }
+        return view.subviews.lazy.compactMap { field(in: $0) }.first
     }
 
     /// Nothing is written, also not the letters of a Chinese or Japanese word that is not chosen yet.
