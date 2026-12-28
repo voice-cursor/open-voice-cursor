@@ -19,28 +19,28 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.2.0</string>
+	<string>0.2.1</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>3</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>NSAccessibilityUsageDescription</key>
+	<string>Open Voice Cursor uses Accessibility to send the clicks and keys for your tasks, to read the focused element and selected text, and to notice Esc.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 WithAlign AI. MIT License.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Open Voice Cursor listens only while you use voice. Your speech goes to the voice service you choose, or stays on this Mac with macOS speech recognition. Typing a task works without the microphone.</string>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Open Voice Cursor looks at your displays so the model you connect can find what to click. Screenshots go only to the model service you choose and only while a task runs. If you turn on session recording, copies are also kept on this Mac.</string>
-	<key>NSAccessibilityUsageDescription</key>
-	<string>Open Voice Cursor uses Accessibility to send the clicks and keys for your tasks, to read the focused element and selected text, and to notice Esc.</string>
 	<key>NSSupportsAutomaticTermination</key>
 	<false/>
 	<key>NSSupportsSuddenTermination</key>
