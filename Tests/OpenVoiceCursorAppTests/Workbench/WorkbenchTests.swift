@@ -349,7 +349,7 @@ import XCTest
         try draw(model, place, "settings-found")
         place.page = .tools
         let picture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("../../Support/Assets/\(Tool.chrome.picture).png").standardizedFileURL
+            .appendingPathComponent("../../../Support/Assets/\(Tool.chrome.picture).png").standardizedFileURL
         try XCTUnwrap(NSImage(contentsOf: picture), "the app carries the picture").setName(Tool.chrome.picture)
         try draw(model, place, "tools")
         place.page = .tool(Tool.chrome.id)
