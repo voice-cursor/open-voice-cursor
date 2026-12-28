@@ -1,5 +1,5 @@
 import XCTest
-@testable import SkySteerApp
+@testable import OpenVoiceCursorApp
 
 final class SpeechHintsTests: XCTestCase {
     func testLanguagesAreShortCodesInTheOrderOfTheSystem() {
@@ -19,5 +19,11 @@ final class SpeechHintsTests: XCTestCase {
         XCTAssertEqual(SpeechHints.keywords([longest + "a", longest, "Notes"]), [longest, "Notes"])
         let many = SpeechHints.keywords((10..<50).map { "\($0)" + String(repeating: "x", count: 38) })
         XCTAssertEqual(many.count, SpeechHints.maxKeywordsLength / 40)
+    }
+
+    func testASessionGetsTheHintsAsASentence() {
+        XCTAssertEqual(SpeechHints.prompt(languages: ["Chinese", "English"], apps: ["Finder", "Notes"]),
+                       "The speaker uses Chinese and English. Apps open on their computer: Finder, Notes.")
+        XCTAssertNil(SpeechHints.prompt(languages: [], apps: []))
     }
 }

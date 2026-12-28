@@ -1,6 +1,6 @@
 import Providers
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// What a request carries, and what is left of a failed one. Answers come from a stub inside the process.

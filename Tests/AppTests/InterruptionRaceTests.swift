@@ -1,8 +1,8 @@
 import LiveBrain
 import Providers
 import XCTest
-import SkySteerCore
-@testable import SkySteerApp
+import OpenVoiceCursorCore
+@testable import OpenVoiceCursorApp
 
 /// What speech and the input monitor do while the main thread is still busy. Here it runs only when a test says so.
 @MainActor final class InterruptionRaceTests: XCTestCase {

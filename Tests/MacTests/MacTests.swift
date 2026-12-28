@@ -1,6 +1,6 @@
 import Carbon.HIToolbox
 import CoreGraphics
-import SkySteerCore
+import OpenVoiceCursorCore
 import XCTest
 @testable import MacDesktop
 
@@ -94,7 +94,7 @@ final class MacTests: XCTestCase {
         XCTAssertNil(try reason(49), "nor does Space, which plays and pauses media apps")
         XCTAssertNil(try reason(53, repeats: true))
         XCTAssertNil(try reason(0, repeats: true))
-        XCTAssertNil(try reason(0, marker: 55), "what SkySteer types itself is not the user")
+        XCTAssertNil(try reason(0, marker: 55), "what Open Voice Cursor types itself is not the user")
         XCTAssertNil(try reason(53, marker: 55))
     }
 

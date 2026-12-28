@@ -35,7 +35,7 @@ public final class SessionRecorder: @unchecked Sendable {
     private let folder: String
     private let meta: [String: Any]
     private let name: String
-    private let queue = DispatchQueue(label: "io.github.withalignai.skysteer.recording", qos: .utility)
+    private let queue = DispatchQueue(label: "io.github.withalignai.openvoicecursor.recording", qos: .utility)
     private let lock = NSLock()
     /// The task being recorded and the switch generation it began under.
     private var recording: (task: Int, generation: Int)?
@@ -98,6 +98,20 @@ public final class SessionRecorder: @unchecked Sendable {
             Self.create(directory + "/" + base + ".jpg", image)
             if let detail { Self.create(directory + "/" + base + "-detail.jpg", detail) }
             append(line)
+        }
+    }
+
+    /// A line of the live engine, which keeps no task numbers. Written only while the switch is on.
+    public func note(_ event: String, at time: Double = nowMs(), _ fields: [String: String]) {
+        guard toggle.isOn else { return }
+        write(event, task: 0, at: time, fields)
+    }
+
+    /// Keeps a file beside the events: a picture the engine sent, as the exact bytes that were uploaded, or the record of a task.
+    public func keep(_ data: Data, name: String) {
+        guard toggle.isOn else { return }
+        queue.async { [self] in
+            if let directory = prepare() { Self.create(directory + "/" + name, data) }
         }
     }
 

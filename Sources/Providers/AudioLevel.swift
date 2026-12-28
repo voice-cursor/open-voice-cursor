@@ -1,9 +1,9 @@
 import Foundation
 
 /// How loud 16-bit little-endian mono PCM is, for the level meter. Decides nothing about speech.
-enum AudioLevel {
+package enum AudioLevel {
     /// RMS level, 0...1.
-    static func rms(_ pcm: Data) -> Double {
+    package static func rms(_ pcm: Data) -> Double {
         let n = pcm.count / 2
         guard n > 0 else { return 0 }
         let sum = pcm.withUnsafeBytes { raw -> Double in

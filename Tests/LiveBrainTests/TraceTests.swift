@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// The local history: written by a real run of the brain, or made up line by line. No user log is read.

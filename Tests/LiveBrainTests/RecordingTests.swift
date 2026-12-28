@@ -1,7 +1,7 @@
 import CoreGraphics
 import CoreVideo
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 import XCTest
 @testable import LiveBrain
 

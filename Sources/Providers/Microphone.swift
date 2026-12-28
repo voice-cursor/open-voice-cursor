@@ -24,7 +24,7 @@ public final class Microphone: AudioSource, @unchecked Sendable {
     static let restartDelay = 0.5
 
     private let lock = NSLock()
-    private let restarts = DispatchQueue(label: "io.github.withalignai.skysteer.microphone")
+    private let restarts = DispatchQueue(label: "io.github.withalignai.openvoicecursor.microphone")
     private var engine: AVAudioEngine?
     private var observer: NSObjectProtocol?
     private var continuation: AsyncStream<Data>.Continuation?

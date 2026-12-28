@@ -1,7 +1,7 @@
 import Providers
 import XCTest
-import SkySteerCore
-@testable import SkySteerApp
+import OpenVoiceCursorCore
+@testable import OpenVoiceCursorApp
 
 /// Changing credentials or ending a session takes effect at once, whatever is still waiting.
 @MainActor final class SessionRevocationTests: XCTestCase {
@@ -32,7 +32,7 @@ import SkySteerCore
         XCTAssertEqual(backend.runs[0].stops, 1)
         XCTAssertFalse(model.talking)
         XCTAssertEqual(model.vision, .unchecked)
-        XCTAssertTrue(model.notice?.contains("Check Model") == true)
+        XCTAssertTrue(model.notice?.contains("Start again") == true)
         assertEnded(model)
         await drainMain()
         XCTAssertEqual(backend.runs[0].shutdowns, 1)
@@ -103,13 +103,13 @@ import SkySteerCore
         XCTAssertFalse(model.talking)
         assertEnded(model)
         XCTAssertEqual(model.vision, .passed)
-        XCTAssertEqual(model.notice, "The reasoning effort changed, so the session ended. Choose Start Now to go on.")
+        XCTAssertEqual(model.notice, "The reasoning effort changed, so the session ended. Start again to go on.")
         callbacks.onEvent(LabEvent(.instruction, run: 2, note: "late"))
         await drainMain()
         XCTAssertEqual(model.hud.phase, .ready, "the old session can no longer change anything")
         XCTAssertEqual(backend.runs[0].shutdowns, 1)
         XCTAssertEqual(backend.visionCalls, checks)
-        XCTAssertEqual(backend.primedModels.count, primed)
+        XCTAssertEqual(backend.primedModels.count, primed + 1, "the next session gets a connection for the new effort")
 
         // Only the user's press starts it at the new speed.
         XCTAssertEqual(backend.liveRequests.count, 1)
@@ -171,8 +171,8 @@ import SkySteerCore
     }
 
     func testEachOfferedModelShowsOnlyTheEffortsItsPageLists() {
-        XCTAssertEqual(OpenAIModel.offered.map(\.id), ["gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"])
-        XCTAssertEqual(ProviderDraft.defaultModel, OpenAIModel.terra.id)
+        XCTAssertEqual(ModelChoice.offered.map(\.id), ["gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"])
+        XCTAssertEqual(ProviderDraft.defaultModel, ModelChoice.terra.id)
         var draft = ProviderDraft()
         XCTAssertEqual(draft.efforts.map(\.rawValue), ["none", "low", "medium", "high", "xhigh", "max"])
         for id in ["gpt-6.2-sol", "gpt-6.3-astra"] {
@@ -187,7 +187,7 @@ import SkySteerCore
         let model = AppModel(backend: FakeBackend())
         model.draft.key = "test-key"
         model.draft.effort = .noReasoning
-        model.draft.model = OpenAIModel.sol.id
+        model.draft.model = ModelChoice.sol.id
         XCTAssertEqual(model.draft.effort, .low)
         guard case .success(let config) = model.draft.config(environment: [:]) else { return XCTFail("low suits Sol") }
         XCTAssertEqual(config.effort, .low)
@@ -195,14 +195,14 @@ import SkySteerCore
         // Even set by hand, an effort the model rejects never becomes a config, and so never a task or a check.
         model.draft.effort = .noReasoning
         guard case .failure(.unsupportedEffort) = model.draft.config(environment: [:]) else { return XCTFail("Sol rejects none") }
-        XCTAssertThrowsError(try ProviderConfig(model: OpenAIModel.astra.id, apiKey: "k", effort: .noReasoning).validate())
-        XCTAssertNoThrow(try ProviderConfig(model: OpenAIModel.astra.id, apiKey: "k", effort: .max).validate())
+        XCTAssertThrowsError(try ProviderConfig(model: ModelChoice.astra.id, apiKey: "k", effort: .noReasoning).validate())
+        XCTAssertNoThrow(try ProviderConfig(model: ModelChoice.astra.id, apiKey: "k", effort: .max).validate())
     }
 
     func testTheChosenModelAndEffortReachTheTask() async {
         let backend = FakeBackend(grants: all)
         let model = await connectedModel(backend)
-        model.draft.model = OpenAIModel.astra.id
+        model.draft.model = ModelChoice.astra.id
         model.draft.effort = .xhigh
         await model.verifyModel()
         await model.startExecute()
@@ -212,8 +212,7 @@ import SkySteerCore
 
     func testTheModelAndEffortChosenAtTheLastLaunchStartTheNextSession() async {
         let backend = FakeBackend(grants: all)
-        backend.savedModel = OpenAIModel.astra.id
-        backend.savedEffort = "medium"
+        (backend.preferences.model, backend.preferences.effort) = (ModelChoice.astra.id, "medium")
         let model = AppModel(backend: backend)
         XCTAssertEqual([model.draft.model, model.draft.effort.rawValue], ["gpt-6.3-astra", "medium"])
         XCTAssertNil(model.notice)
@@ -231,30 +230,28 @@ import SkySteerCore
     func testAChoiceInSetupIsKeptForTheNextLaunch() {
         let backend = FakeBackend()
         let model = AppModel(backend: backend)
-        XCTAssertNil(backend.savedModel, "launching alone writes nothing")
-        model.draft.model = OpenAIModel.sol.id
+        XCTAssertEqual(backend.preferenceWrites, 0, "launching alone writes nothing")
+        model.draft.model = ModelChoice.sol.id
         model.draft.effort = .high
-        XCTAssertEqual([backend.savedModel, backend.savedEffort], ["gpt-6.2-sol", "high"])
+        XCTAssertEqual([backend.preferences.model, backend.preferences.effort], ["gpt-6.2-sol", "high"])
         model.draft.model = "my-model"
-        XCTAssertEqual([backend.savedModel, backend.savedEffort], ["my-model", "low"], "another model starts at low again")
+        XCTAssertEqual([backend.preferences.model, backend.preferences.effort], ["my-model", "low"], "another model starts at low again")
         model.draft.key = "test-key"
         XCTAssertEqual(AppModel(backend: backend).draft, ProviderDraft(model: "my-model", effort: "low"))
     }
 
     func testAKeptEffortTheModelDoesNotTakeStartsAtLow() {
-        let cases: [(String?, String?, String, ReasoningEffort)] = [
-            (OpenAIModel.sol.id, "none", "gpt-6.2-sol", .low),
+        let cases: [(String, String, String, ReasoningEffort)] = [
+            (ModelChoice.sol.id, "none", "gpt-6.2-sol", .low),
             ("custom-model", "max", "custom-model", .low),
-            (nil, "fastest", "gpt-6.1-terra", .low),
             ("  ", "high", "gpt-6.1-terra", .high),
-            (nil, nil, "gpt-6.1-terra", .low),
         ]
         for (kept, effort, expectedModel, expectedEffort) in cases {
             let backend = FakeBackend()
-            (backend.savedModel, backend.savedEffort) = (kept, effort)
+            (backend.preferences.model, backend.preferences.effort) = (kept, effort)
             let draft = AppModel(backend: backend).draft
-            XCTAssertEqual(draft.model, expectedModel, "\(String(describing: kept)) \(String(describing: effort))")
-            XCTAssertEqual(draft.effort, expectedEffort, "\(String(describing: kept)) \(String(describing: effort))")
+            XCTAssertEqual(draft.model, expectedModel, "\(kept) \(effort)")
+            XCTAssertEqual(draft.effort, expectedEffort, "\(kept) \(effort)")
         }
     }
 

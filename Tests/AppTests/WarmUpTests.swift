@@ -1,6 +1,6 @@
 import Providers
 import XCTest
-@testable import SkySteerApp
+@testable import OpenVoiceCursorApp
 
 final class WarmUpTests: XCTestCase {
     func testOneWarmUpPerModelWithinTheInterval() {
@@ -9,7 +9,7 @@ final class WarmUpTests: XCTestCase {
         func warm(_ model: String, key: String = "a", at now: TimeInterval) {
             WarmUp.run(ProviderConfig(model: model, apiKey: key), now: now) { sent.append(model) }
         }
-        // Check Model, Start Now, then Type a Task.
+        // A check, a start, then the field.
         warm(name, at: 100)
         warm(name, at: 102)
         warm(name, key: "b", at: 104)

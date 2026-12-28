@@ -2,8 +2,8 @@ import CoreGraphics
 import LiveBrain
 import Providers
 import XCTest
-import SkySteerCore
-@testable import SkySteerApp
+import OpenVoiceCursorCore
+@testable import OpenVoiceCursorApp
 
 /// Microphone to input, offline: real voice engine, bridge and brain; scripted transcription, model, screen and sink.
 @MainActor final class SpeechFlowTests: XCTestCase {

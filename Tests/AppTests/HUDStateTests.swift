@@ -1,8 +1,8 @@
 import CoreGraphics
 import Providers
 import XCTest
-import SkySteerCore
-@testable import SkySteerApp
+import OpenVoiceCursorCore
+@testable import OpenVoiceCursorApp
 
 final class HUDStateTests: XCTestCase {
     func testNormalRunWalksThroughStates() {
@@ -265,40 +265,44 @@ final class HUDStateTests: XCTestCase {
 final class HUDLayoutTests: XCTestCase {
     let visible = CGRect(x: 0, y: 0, width: 1440, height: 875)
 
-    func testPinnedToTopAndCentered() {
-        let frame = HUDLayout.frame(for: CGSize(width: 380, height: 60), in: visible)
-        XCTAssertEqual(frame.maxY, visible.maxY - HUDLayout.margin)
-        XCTAssertEqual(frame.midX, visible.midX, accuracy: 1)
+    /// What is drawn, without the room around it for the shadow.
+    private func drawn(_ size: CGSize, side: HUDLayout.Side, in visible: CGRect) -> CGRect {
+        HUDLayout.frame(for: size, in: visible, side: side).insetBy(dx: HUDLayout.shadow, dy: HUDLayout.shadow)
     }
 
-    func testOutOfTheWayAtTheBottom() {
-        let frame = HUDLayout.frame(for: CGSize(width: 380, height: 60), in: visible, atBottom: true)
-        XCTAssertEqual(frame.minY, visible.minY + HUDLayout.margin)
-        XCTAssertEqual(frame.midX, visible.midX, accuracy: 1)
-    }
-
-    func testGrowingKeepsTopEdgeAndStaysOnScreen() {
-        let small = HUDLayout.frame(for: CGSize(width: 380, height: 60), in: visible)
-        let tall = HUDLayout.frame(for: CGSize(width: 380, height: 5000), in: visible)
-        XCTAssertEqual(small.maxY, tall.maxY)
-        XCTAssertTrue(visible.contains(tall))
-        XCTAssertEqual(tall.height, visible.height - 2 * HUDLayout.margin)
-    }
-
-    func testNeverZeroSized() {
-        for size in [CGSize.zero, CGSize(width: -10, height: -10), CGSize(width: CGFloat.nan, height: .infinity)] {
-            let frame = HUDLayout.frame(for: size, in: visible)
-            XCTAssertGreaterThanOrEqual(frame.width, HUDLayout.minSize.width)
-            XCTAssertGreaterThanOrEqual(frame.height, HUDLayout.minSize.height)
-            XCTAssertTrue(visible.contains(frame))
+    func testEachSideKeepsItsDistanceFromTheEdges() {
+        let size = CGSize(width: 200, height: 100)
+        XCTAssertEqual(drawn(size, side: .right, in: visible).maxX, visible.maxX - 12)
+        XCTAssertEqual(drawn(size, side: .left, in: visible).minX, visible.minX + 12)
+        XCTAssertEqual(drawn(size, side: .center, in: visible).midX, visible.midX, accuracy: 1)
+        for side in [HUDLayout.Side.left, .center, .right] {
+            XCTAssertEqual(drawn(size, side: side, in: visible).maxY, visible.maxY - 8)
         }
     }
 
-    func testOffsetScreen() {
+    func testGrowingKeepsTheCorner() {
+        let small = HUDLayout.frame(for: CGSize(width: 100, height: 60), in: visible, side: .right)
+        let large = HUDLayout.frame(for: CGSize(width: 330, height: 300), in: visible, side: .right)
+        XCTAssertEqual([small.maxX, small.maxY], [large.maxX, large.maxY])
+    }
+
+    func testOddSizesStillGiveAFrame() {
+        for size in [CGSize.zero, CGSize(width: -10, height: -10), CGSize(width: CGFloat.nan, height: .infinity)] {
+            let frame = HUDLayout.frame(for: size, in: visible, side: .right)
+            XCTAssertGreaterThanOrEqual(frame.width, 1)
+            XCTAssertGreaterThanOrEqual(frame.height, 1)
+            XCTAssertTrue(frame.minX.isFinite && frame.minY.isFinite)
+        }
+    }
+
+    func testAnotherDisplay() {
         let second = CGRect(x: -1200, y: 200, width: 1200, height: 700)
-        let frame = HUDLayout.frame(for: CGSize(width: 380, height: 80), in: second)
-        XCTAssertTrue(second.contains(frame))
-        XCTAssertEqual(frame.maxY, second.maxY - HUDLayout.margin)
+        XCTAssertTrue(second.contains(drawn(CGSize(width: 380, height: 80), side: .left, in: second)))
+    }
+
+    func testADropGoesToTheThirdItIsIn() {
+        let screen = CGRect(x: -900, y: 0, width: 900, height: 600)
+        XCTAssertEqual([-880, -450, -20].map { HUDLayout.Side.at($0, in: screen) }, [.left, .center, .right])
     }
 }
 
@@ -308,7 +312,7 @@ final class ProviderDraftTests: XCTestCase {
         draft.key = "  pasted  "
         let config = try draft.config(environment: ["OPENAI_API_KEY": "from-env"]).get()
         XCTAssertEqual(config.apiKey, "pasted")
-        XCTAssertEqual(config.destinationHost, ProviderDraft.host)
+        XCTAssertEqual(config.destinationHost, "api.openai.com")
         XCTAssertEqual(config.model, ProviderDraft.defaultModel)
     }
 
@@ -320,7 +324,7 @@ final class ProviderDraftTests: XCTestCase {
     func testOtherProvidersKeysAreNeverBorrowed() {
         let draft = ProviderDraft()
         XCTAssertTrue(draft.config(environment: ["ANTHROPIC_API_KEY": "x", "OPENAI_API_KEY": "  "])
-                      == .failure(.missingKey))
+                      == .failure(.missingKey(.openAI)))
     }
 
     func testModelIsRequired() {

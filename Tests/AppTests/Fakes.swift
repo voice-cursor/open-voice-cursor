@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 import Providers
-import SkySteerCore
-@testable import SkySteerApp
+import OpenVoiceCursorCore
+@testable import OpenVoiceCursorApp
 
 @MainActor final class FakeLiveRun: LiveRun {
     var submits: [String] = []
@@ -17,14 +17,20 @@ import SkySteerCore
     var voiceError: Error?
 
     func submit(_ text: String, sentAt: Double) { submits.append(text) }
-    var pauses = 0, continues = 0
+    var continues = 0
+    var typing: [Bool] = []
+    var applied: [Preferences] = []
     func stop() { stops += 1 }
     var connects = 0
     func openConnection() { connects += 1 }
-    func pauseForTyping() { pauses += 1 }
+    func setTyping(_ typing: Bool) { self.typing.append(typing) }
+    func apply(_ preferences: Preferences) { applied.append(preferences) }
+    var displayID: CGDirectDisplayID? { nil }
     func continueTask() { continues += 1 }
-    func startVoice(apiKey: String, onStatus: @escaping @Sendable (VoiceStatus) -> Void) async throws {
+    var heard: [Hearing] = []
+    func startVoice(_ hearing: Hearing, onStatus: @escaping @Sendable (VoiceStatus) -> Void) async throws {
         voiceStarts += 1
+        heard.append(hearing)
         statuses.append(onStatus)
         if holdVoice { await withCheckedContinuation { heldVoices.append($0) } }
         if let voiceError { throw voiceError }
@@ -41,10 +47,26 @@ extension [Permission: Bool] {
 @MainActor final class FakeBackend: Backend {
     var environment: [String: String]
     var grants: [Permission: Bool]
-    var talkKey = TalkKey.standard
-    var recordsSessions = false
-    var savedModel: String?
-    var savedEffort: String?
+    /// The settings file, in memory.
+    var preferences: Preferences = {
+        var preferences = Preferences()
+        preferences.voice = VoiceSettings(provider: "openai")
+        return preferences
+    }() { didSet { preferenceWrites += 1 } }
+    private(set) var preferenceWrites = 0
+    var preferencesProblem: String?
+    var onPreferences: () -> Void = {}
+    func savePreferences(_ text: String) -> String? {
+        switch Preferences.parse(text) {
+        case .failure(let problem): return problem.message
+        case .success(let next):
+            (preferences, preferencesProblem) = (next, nil)
+            return nil
+        }
+    }
+    func preferencesFile() -> URL { URL(fileURLWithPath: "/nonexistent/config.json") }
+    var checkedModel: String?
+    var lastWasTyping = false
     var visionError: Error?
     var liveError: Error?
     var holdLive = false
@@ -72,11 +94,50 @@ extension [Permission: Bool] {
     }
 
     /// The Keychain, in memory.
-    var keychain: String?
+    var keychain: String? {
+        get { keychains[KeyStore.account(.openAI)] }
+        set { keychains[KeyStore.account(.openAI)] = newValue }
+    }
+    var keychains: [String: String] = [:]
     private(set) var keyReads = 0
-    func savedKey() -> String? { keyReads += 1; return keychain }
-    func saveKey(_ key: String) { keychain = key }
-    func deleteKey() { keychain = nil }
+    func savedKey(_ service: ModelService) -> String? { keyReads += 1; return keychains[KeyStore.account(service)] }
+    func hasKey(_ service: ModelService) -> Bool { keychains[KeyStore.account(service)] != nil }
+    /// Keys a service takes. Nil takes any.
+    var validKeys: Set<String>?
+    func checkKey(_ key: String, for service: ModelService) async throws {
+        if let validKeys, !validKeys.contains(key) { throw ProviderError.unauthorized }
+    }
+    /// What each service has, by id. One that is not here does not answer.
+    var lists: [String: [String]] = [:]
+    func models(of service: ModelService, key: String?) async throws -> [ServiceDirectory.Model] {
+        if !service.models.isEmpty { return service.models.map { .init(id: $0.id, name: $0.name) } }
+        guard let list = lists[service.id] else { throw ProviderError.network }
+        return list.map { .init(id: $0) }
+    }
+    var found: ServiceDirectory.Found?
+    func findService(_ address: String, name: String?, key: String?, wire: ModelProtocol?) async throws -> ServiceDirectory.Found {
+        guard let found else { throw ProviderError.network }
+        return found
+    }
+    var macHears = false
+    var languages: [String] = ["en-US", "zh-CN"]
+    func macLanguages() async -> [String] { languages }
+    private(set) var installed: [String] = []
+    var installError: Error?
+    func installMacLanguage(_ language: String, progress: @escaping @Sendable (Double) -> Void) async throws {
+        if let installError { throw installError }
+        installed.append(language)
+    }
+    private(set) var checkedVoices: [Hearing] = []
+    var voiceError: Error?
+    func checkVoice(_ hearing: Hearing) async throws {
+        checkedVoices.append(hearing)
+        if let voiceError { throw voiceError }
+    }
+    var shell: String?
+    func shellKey() async -> String? { shell }
+    func saveKey(_ key: String, for service: ModelService) { keychains[KeyStore.account(service)] = key }
+    func deleteKey(_ service: ModelService) { keychains[KeyStore.account(service)] = nil }
 
     var isHoldingLive: Bool { pending != nil }
 
@@ -109,13 +170,16 @@ extension [Permission: Bool] {
 
     func openSettings(for permission: Permission) { settingsOpened.append(permission) }
 
-    func checkVision(_ config: ProviderConfig) async throws {
+    var checkedGrid = PictureGrid.pixels
+    var grid = PictureGrid.pixels
+    func checkVision(_ config: ProviderConfig) async throws -> PictureGrid {
         visionCalls += 1
         if holdVision, let error = await withCheckedContinuation({ pendingVision.append($0) }) { throw error }
         if let visionError { throw visionError }
+        return grid
     }
 
-    func prime(_ config: ProviderConfig) { primedModels.append(config.model) }
+    func prime(_ config: ProviderConfig, preferences: Preferences) { primedModels.append(config.model) }
 
     func makeLive(_ request: LiveRequest, callbacks: LiveCallbacks) async throws -> LiveRun {
         liveRequests.append(request)

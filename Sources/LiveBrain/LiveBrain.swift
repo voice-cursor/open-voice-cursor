@@ -1,6 +1,6 @@
 import Foundation
 import Providers
-import SkySteerCore
+import OpenVoiceCursorCore
 
 public typealias LiveReader = @Sendable (URLRequest, LiveRunLog?, @escaping @Sendable () -> Void, (String) -> Void) async throws -> Void
 
@@ -552,7 +552,7 @@ public struct Sent: Sendable {
 
     private func pushBack() {
         pushbacks += 1
-        let offered = OpenAIModel.efforts(for: options.model)
+        let offered = ModelChoice.efforts(for: options.model)
         if let current = ReasoningEffort(rawValue: effort), let index = offered.firstIndex(of: current), index + 1 < offered.count {
             effort = offered[index + 1].rawValue
         }

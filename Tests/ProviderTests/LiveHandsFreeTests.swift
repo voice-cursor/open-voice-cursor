@@ -5,18 +5,18 @@ import XCTest
 
 /// Hands-free against the real transcription service, with speech made by `/usr/bin/say` in a temporary folder: a pause in
 /// the middle of a phrase must not cut it in two. Prints the words and the time from the end of speech to the transcript.
-/// Nobody speaks and nothing touches the Mac. Skipped unless SKYSTEER_LIVE_OPENAI=1 and OPENAI_API_KEY are set.
+/// Nobody speaks and nothing touches the Mac. Skipped unless OVC_LIVE_OPENAI=1 and OPENAI_API_KEY are set.
 final class LiveHandsFreeTests: XCTestCase {
     private static let runs = 5
     private var key = "", folder: URL!
 
     override func setUpWithError() throws {
         let env = ProcessInfo.processInfo.environment
-        guard env["SKYSTEER_LIVE_OPENAI"] == "1", let key = env["OPENAI_API_KEY"], !key.isEmpty else {
-            throw XCTSkip("Set SKYSTEER_LIVE_OPENAI=1 and OPENAI_API_KEY to run")
+        guard env["OVC_LIVE_OPENAI"] == "1", let key = env["OPENAI_API_KEY"], !key.isEmpty else {
+            throw XCTSkip("Set OVC_LIVE_OPENAI=1 and OPENAI_API_KEY to run")
         }
         self.key = key
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("skysteer-live-\(UUID().uuidString)")
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("open-voice-cursor-live-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 

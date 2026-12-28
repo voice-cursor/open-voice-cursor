@@ -1,5 +1,5 @@
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// The wait between Send and the first look, on a made-up clock: early only on proof, never longer than before.
@@ -72,7 +72,7 @@ final class FocusReturnTests: XCTestCase {
         XCTAssertLessThan(result.ms, 150)
     }
 
-    func testFullWaitWhenSkySteerKeepsTheKeyboardIsInFrontOrTheScreenStalls() async {
+    func testFullWaitWhenOpenVoiceCursorKeepsTheKeyboardIsInFrontOrTheScreenStalls() async {
         let keyboard = FakeDesktop(), front = FakeDesktop()
         keyboard.ownsKeyboard = true
         front.front = (getpid(), nil)

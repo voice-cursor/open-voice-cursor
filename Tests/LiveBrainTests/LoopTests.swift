@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// The live pacing: lines run as they arrive, at most six per turn, a refusal drops the rest and looks again.

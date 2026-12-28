@@ -1,7 +1,7 @@
 @testable import LiveBrain
 import XCTest
-import SkySteerCore
-@testable import SkySteerApp
+import OpenVoiceCursorCore
+@testable import OpenVoiceCursorApp
 
 /// A lost capture ends Execute. Nothing the user says, types or continues may work on the last picture.
 @MainActor final class CaptureLossTests: XCTestCase {
@@ -85,30 +85,25 @@ import SkySteerCore
         XCTAssertNoThrow(try other.post(.text("x"), run: other.ticket, sink: ListSink()), "another session is not touched")
     }
 
-    func testTheCapsuleStaysUpToSayWhyUntilTheUserGoesToSettings() async throws {
+    func testThePanelStaysUpToSayWhyUntilTheUserPutsItAway() async throws {
         let backend = FakeBackend(grants: .execute), model = await running(backend)
-        var connects = 0, panel: FakePanel!
-        let capsule = HUDPanelController(model: model, connect: { connects += 1 }, makePanel: {
+        var panel: FakePanel!
+        let viki = HUDPanelController(model: model, makePanel: {
             panel = FakePanel(contentRect: $0, styleMask: $1, backing: .buffered, defer: true)
             return panel
         })
-        capsule.typeTask()
-        capsule.state.text = "Half a ta"
+        viki.typeTask()
+        viki.state.text = "Half a ta"
         model.captureStopped(generation: model.generation)
         await drainMain()
-        XCTAssertEqual(capsule.state.text, "")
+        XCTAssertEqual(viki.state.text, "")
         XCTAssertFalse(panel.hasKeyboard)
         XCTAssertTrue(panel.shown)
-        for dark in [false, true] {
-            try render(HUDView(model: model, hud: capsule.state, type: {}, submit: {}, cancel: {}), dark: dark, name: "capsule-capture-lost-\(dark)")
-        }
-        capsule.typeTask()
-        XCTAssertEqual(connects, 1)
-        XCTAssertNotEqual(model.hud.phase, .failed)
-        capsule.state.setupInFront = true
+        try render(HUDView(model: model, hud: viki.state), name: "viki-capture-lost")
+        viki.stop(.dismiss)
         await drainMain()
         XCTAssertFalse(panel.shown)
-        XCTAssertEqual(model.notice, AppModel.captureNotice, "Settings still says why")
+        XCTAssertNil(model.notice)
     }
 
     func testALateLossOfAnOldSessionLeavesTheNewOneAlone() async {

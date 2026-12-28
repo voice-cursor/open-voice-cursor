@@ -1,27 +1,31 @@
 import CoreGraphics
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 public enum ProviderFactory {
     /// Asks the model for one click on a synthetic picture with a marker at a random place and
     /// checks the syntax and coordinates of the answer. A model that cannot see fails here instead
     /// of clicking blindly later. This is a connection check, not a benchmark.
-    public static func checkVision(_ config: ProviderConfig) async throws {
+    @discardableResult
+    public static func checkVision(_ config: ProviderConfig) async throws -> PictureGrid {
         try await checkVision(config, transport: nil)
     }
 
+    @discardableResult
     static func checkVision(_ config: ProviderConfig, transport: (any HTTPTransport)?,
-                                   marker: VisionMarker = .random()) async throws {
-        let client = try OpenAIResponsesClient(config: config, transport: transport)
-        try await checkVision(client: client, marker: marker)
+                            marker: VisionMarker = .random()) async throws -> PictureGrid {
+        let client: any ModelClient = config.service == .openAI ? try OpenAIResponsesClient(config: config, transport: transport)
+            : try ServiceClient(config: config, transport: transport)
+        return try await checkVision(client: client, marker: marker, timeout: config.service.patience)
     }
 
-    static func checkVision(client: any ModelClient, marker: VisionMarker, timeout: TimeInterval = 60) async throws {
+    @discardableResult
+    static func checkVision(client: any ModelClient, marker: VisionMarker, timeout: TimeInterval = 60) async throws -> PictureGrid {
         let request = marker.request()
         let stream = client.stream(request)
         let reply = try await collectText(stream, timeout: timeout)
         guard let line = reply.split(whereSeparator: \.isNewline).map({ $0.trimmingCharacters(in: .whitespaces) })
-            .first(where: { !$0.isEmpty }) else {
+            .first(where: { !$0.isEmpty && !$0.hasPrefix("```") }) else {
             throw ProviderError.visionCheckFailed("the reply was empty")
         }
         switch CommandParser.parse(line) {
@@ -31,7 +35,11 @@ public enum ProviderFactory {
             guard case let .click(point, count, _) = command, count == 1 else {
                 throw ProviderError.visionCheckFailed("the reply was not a single click")
             }
-            guard marker.accepts(point) else { throw ProviderError.visionCheckFailed("the click missed the marker") }
+            if marker.accepts(point) { return .pixels }
+            // The picture is 400 high, so the two readings of a click never both hit.
+            let scaled = CGPoint(x: point.x * CGFloat(marker.width) / 1000, y: point.y * CGFloat(marker.height) / 1000)
+            guard marker.accepts(scaled) else { throw ProviderError.visionCheckFailed("the click missed the marker") }
+            return .thousandths
         }
     }
 
@@ -106,7 +114,7 @@ public struct VisionMarker: Sendable, Equatable {
     }
 
     public func request() -> TurnRequest {
-        let scene = DesktopScene(windows: [], focus: Focus(app: "dev.skysteer.visioncheck", windowID: nil))
+        let scene = DesktopScene(windows: [], focus: Focus(app: "dev.open-voice-cursor.visioncheck", windowID: nil))
         return TurnRequest(turn: 1, instructions: [Self.task], results: [],
                            observation: Observation(frame: frame(), scene: scene))
     }

@@ -1,5 +1,5 @@
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// Everything a local log line may hold. Writing, reading and exporting all go through here, so a text that is not
 /// one of these fixed names never gets into a file, the Task History window or an export, whatever an older log has.

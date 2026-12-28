@@ -1,5 +1,5 @@
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// Remembers, per host and model, that the server refused `service_tier`, so later requests skip it
 /// instead of paying for a rejected round trip every turn.

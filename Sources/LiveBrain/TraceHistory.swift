@@ -1,5 +1,5 @@
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 public struct TraceEvent: Equatable, Sendable {
     public let name: String
@@ -245,7 +245,7 @@ public enum TraceHistory {
         summary["duration_ms"] = task.durationMs.map(round)
         summary["first_action_ms"] = task.firstActionMs.map(round)
         summary["median_gap_ms"] = task.medianGapMs.map(round)
-        let document: [String: Any] = ["format": "skysteer-trace", "version": 1, "task": summary, "events": lines]
+        let document: [String: Any] = ["format": "open-voice-cursor-trace", "version": 1, "task": summary, "events": lines]
         return (try? JSONSerialization.data(withJSONObject: document, options: [.prettyPrinted, .sortedKeys])) ?? Data()
     }
 

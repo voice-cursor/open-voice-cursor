@@ -90,14 +90,14 @@ public final class OpenAITranscriptionSocket: TranscriptionSocket, @unchecked Se
 }
 
 /// Builds the client events of the transcription protocol.
-enum TranscriptionProtocol {
+package enum TranscriptionProtocol {
     static let eventPrefix = "conversation.item.input_audio_transcription."
 
     /// The service detects the language, helped by the languages to expect. `serverTurns: false` is push to talk: no turn
     /// detection, the client commits each sentence. `serverTurns: true` is hands-free: the service hears where a sentence
     /// starts and ends from what is said, and commits it by itself. `simplified` drops the optional hints after the server
     /// rejected them once.
-    static func sessionUpdate(model: String, serverTurns: Bool, prompt: String?, languages: [String], keywords: [String],
+    package static func sessionUpdate(model: String, serverTurns: Bool, prompt: String?, languages: [String], keywords: [String],
                               simplified: Bool) -> String {
         var transcription: [String: Any] = ["model": model]
         if !simplified {
@@ -123,11 +123,11 @@ enum TranscriptionProtocol {
 
     private static let notInKeywords = CharacterSet(charactersIn: "<>").union(.newlines)
 
-    static func append(_ pcm: Data) -> String {
+    package static func append(_ pcm: Data) -> String {
         json(["type": "input_audio_buffer.append", "audio": pcm.base64EncodedString()])
     }
 
-    static let commit = json(["type": "input_audio_buffer.commit"])
+    package static let commit = json(["type": "input_audio_buffer.commit"])
     static let clear = json(["type": "input_audio_buffer.clear"])
 
     static func json(_ object: [String: Any]) -> String {

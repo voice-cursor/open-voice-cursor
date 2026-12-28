@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// What an older request, watcher or stop may still do once something newer has begun: nothing.

@@ -1,5 +1,5 @@
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// Status line and headers of an HTTP response. Header names are lowercased.
 public struct HTTPHead: Sendable, Equatable {

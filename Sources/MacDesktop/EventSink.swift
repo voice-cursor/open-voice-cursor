@@ -1,11 +1,11 @@
 import ApplicationServices
 import Carbon.HIToolbox
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// All posting is synchronous. The same marker identifies every event in this sink's tap.
 public final class EventSink: PreparedInputSink, @unchecked Sendable {
-    let marker = Int64.random(in: 1...Int64.max)
+    public let marker = Int64.random(in: 1...Int64.max)
     private let lock = NSLock()
     private var monitor: CFMachPort?
     private var observed = false

@@ -1,6 +1,6 @@
 import AppKit
 import Carbon
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// The one place live-brain input is posted. The ticket check and the post share one lock with revocation,
 /// so a stop, takeover or new instruction voids every older post. Nothing slow runs inside the lock.

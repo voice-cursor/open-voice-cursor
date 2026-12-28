@@ -1,6 +1,6 @@
 import CoreGraphics
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 final class FakeFrames: LiveFrameSource, @unchecked Sendable {

@@ -1,8 +1,8 @@
 import LiveBrain
 import Providers
 import XCTest
-import SkySteerCore
-@testable import SkySteerApp
+import OpenVoiceCursorCore
+@testable import OpenVoiceCursorApp
 
 /// Each press of Talk has its own microphone. What an older one still delivers never reaches a newer one.
 @MainActor final class TalkLifecycleTests: XCTestCase {

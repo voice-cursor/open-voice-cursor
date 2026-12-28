@@ -1,12 +1,12 @@
 import XCTest
 @testable import LiveBrain
 
-/// One real request on the synthetic image. Runs only with SKYSTEER_LIVE_SMOKE=1 and OPENAI_API_KEY set.
+/// One real request on the synthetic image. Runs only with OVC_LIVE_SMOKE=1 and OPENAI_API_KEY set.
 final class LiveSmokeTests: XCTestCase {
     func testSyntheticImageFirstDelta() async throws {
         let environment = ProcessInfo.processInfo.environment
-        guard environment["SKYSTEER_LIVE_SMOKE"] == "1", let key = environment["OPENAI_API_KEY"], !key.isEmpty else {
-            throw XCTSkip("Set SKYSTEER_LIVE_SMOKE=1 and OPENAI_API_KEY to run")
+        guard environment["OVC_LIVE_SMOKE"] == "1", let key = environment["OPENAI_API_KEY"], !key.isEmpty else {
+            throw XCTSkip("Set OVC_LIVE_SMOKE=1 and OPENAI_API_KEY to run")
         }
         let frame = SyntheticScreen.frame()
         let options = LiveOptions()

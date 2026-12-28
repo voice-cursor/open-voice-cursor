@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// What Execute may assume about a target it cannot fully read, and where typed text may go.
@@ -128,7 +128,7 @@ import SkySteerCore
         XCTAssertEqual(sink.actions, [.key(KeyChord("cmd+a")!)])
     }
 
-    func testALateTreeHasItsFullTimeAfterSkySteersPanelLetsGo() async throws {
+    func testALateTreeHasItsFullTimeAfterOpenVoiceCursorsPanelLetsGo() async throws {
         desktop.focused = LiveTarget()
         desktop.ownsKeyboard = true
         Task { @MainActor in
@@ -407,7 +407,7 @@ import SkySteerCore
 
     // MARK: Keyboard
 
-    func testKeyboardWaitsForSkySteersOwnPanelToGiveItBack() async throws {
+    func testKeyboardWaitsForOpenVoiceCursorsOwnPanelToGiveItBack() async throws {
         desktop.ownsKeyboard = true
         let refused = try await perform("type hello")
         XCTAssertEqual(refused, .ownWindow)

@@ -2,7 +2,7 @@ import Foundation
 
 /// The commit the app was packaged from. `Scripts/package.sh` writes it into Info.plist; a plain `swift build` has none.
 public enum BuildInfo {
-    public static let infoKey = "SkySteerRevision"
+    public static let infoKey = "OpenVoiceCursorRevision"
 
     public static let revision: String = read(Bundle.main.object(forInfoDictionaryKey: infoKey))
 

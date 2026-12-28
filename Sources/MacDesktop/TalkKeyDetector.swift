@@ -1,5 +1,5 @@
 import ApplicationServices
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// What the user does with the talk key, as the input monitor sees it.
 public enum TalkGesture: Equatable, Sendable {

@@ -1,6 +1,6 @@
 import ApplicationServices
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 enum TakeoverDetector {
     /// How the user took over, or nil when this event leaves the task running. Only Esc pauses: typing, clicking,
@@ -31,8 +31,9 @@ public final class Takeover: @unchecked Sendable {
 
     public init() {}
 
+    /// Without `talkKey` no key is one, and `talk` only hears that monitoring ended.
     /// Real input from `sink` is allowed only while this monitor is listening and has seen the user.
-    public func start(target: any TakeoverTarget, sink: EventSink, talkKey: TalkKeySetting) throws {
+    public func start(target: any TakeoverTarget, sink: EventSink, talkKey: TalkKeySetting? = nil) throws {
         guard AXIsProcessTrusted(), CGPreflightPostEventAccess() else { throw Rejection.listeningLost }
         try lock.withLock {
             guard listener == nil else { throw Rejection.unavailable }
@@ -56,7 +57,7 @@ public final class Takeover: @unchecked Sendable {
     private final class Listener: @unchecked Sendable {
         private let session: any TakeoverTarget
         private let sink: EventSink
-        private let setting: TalkKeySetting
+        private let setting: TalkKeySetting?
         /// On the tap thread only.
         private var talkKey = TalkKeyDetector()
         private let lifecycle = NSLock()
@@ -64,7 +65,7 @@ public final class Takeover: @unchecked Sendable {
         private var port: CFMachPort?
         private var inputSource: CFRunLoopSource?
 
-        init(session: any TakeoverTarget, sink: EventSink, setting: TalkKeySetting) {
+        init(session: any TakeoverTarget, sink: EventSink, setting: TalkKeySetting?) {
             (self.session, self.sink, self.setting) = (session, sink, setting)
         }
 
@@ -100,7 +101,7 @@ public final class Takeover: @unchecked Sendable {
             }
             Thread.detachNewThread { [self] in
                 guard let tap = port, let source = inputSource else { return }
-                Thread.current.name = "SkySteer input monitor"
+                Thread.current.name = "Open Voice Cursor input monitor"
                 let loop = CFRunLoopGetCurrent()
                 CFRunLoopAddSource(loop, source, .defaultMode)
                 defer {
@@ -109,7 +110,7 @@ public final class Takeover: @unchecked Sendable {
                 }
                 while CFMachPortIsValid(tap) {
                     CFRunLoopRunInMode(.defaultMode, 0.25, false)
-                    if let gesture = talkKey.use(setting.key) ?? talkKey.check(isDown: talkKey.key.isPhysicallyDown) { session.talk(gesture) }
+                    if let setting, let gesture = talkKey.use(setting.key) ?? talkKey.check(isDown: talkKey.key.isPhysicallyDown) { session.talk(gesture) }
                     // A permission taken away ends this monitor for good: giving it back must not bring Execute back.
                     if CFMachPortIsValid(tap) && (!CGEvent.tapIsEnabled(tap: tap) || !AXIsProcessTrusted()
                                                   || !CGPreflightPostEventAccess()) {
@@ -142,6 +143,7 @@ public final class Takeover: @unchecked Sendable {
             sink.observedInput(port)
             if let reason = TakeoverDetector.reason(type: type, event: event, marker: sink.marker) { session.stop(reason.rawValue) }
             // After a takeover, so that dropping what was being said cannot let the task go on first.
+            guard let setting else { return }
             if let gesture = talkKey.use(setting.key) { session.talk(gesture) }
             if let gesture = talkKey.take(type, event, now: ProcessInfo.processInfo.systemUptime) { session.talk(gesture) }
         }

@@ -2,8 +2,8 @@ import LiveBrain
 import MacDesktop
 import Providers
 import XCTest
-import SkySteerCore
-@testable import SkySteerApp
+import OpenVoiceCursorCore
+@testable import OpenVoiceCursorApp
 
 /// The talk key from the input monitor to the Mac, offline: real session, voice engine and brain; scripted microphone,
 /// transcription, model, screen and sink.
@@ -383,201 +383,6 @@ import SkySteerCore
     }
 }
 
-/// The capsule's side of the talk key.
-@MainActor final class TalkKeyModelTests: XCTestCase {
-    private func executing(_ backend: FakeBackend) async -> AppModel {
-        let model = await connectedModel(backend)
-        await model.startExecute()
-        return model
-    }
-
-    func testTheCapsuleTellsHoldingFromHandsFree() async {
-        let backend = FakeBackend(grants: .executeAndTalk), model = await executing(backend), key = backend.callbacks[0].onTalkKey
-        XCTAssertFalse(model.talking || model.holding, "the microphone is off until the user asks")
-        XCTAssertEqual(backend.runs[0].voiceStarts, 0)
-        XCTAssertNil(model.talkHint)
-        key(.voice(.speaking))
-        await drainMain()
-        XCTAssertTrue(model.holding && model.isBusy && !model.talking)
-        XCTAssertEqual(model.hud.phase, .listening)
-        key(.voice(.transcribing))
-        key(.voice(.unheard))
-        key(.voice(.listening))
-        await drainMain()
-        XCTAssertFalse(model.holding)
-        XCTAssertEqual(model.hud.phase, .ready)
-        XCTAssertEqual(model.talkHint?.contains("No words heard"), true)
-
-        key(.toggleHandsFree)
-        await drainMain()
-        XCTAssertTrue(model.talking)
-        XCTAssertNil(model.talkHint)
-        key(.toggleHandsFree)
-        await drainMain()
-        XCTAssertFalse(model.talking)
-        XCTAssertEqual([backend.runs[0].voiceStarts, backend.runs[0].voiceStops], [1, 1])
-    }
-
-    /// The user's key is remembered, and a running session follows a change without ending.
-    func testTheTalkKeyIsKeptAndReachesTheRunningSession() async throws {
-        let backend = FakeBackend(grants: .executeAndTalk)
-        backend.talkKey = .rightOption
-        let model = await executing(backend), setting = try XCTUnwrap(backend.liveRequests.last).talkKey
-        XCTAssertEqual(setting.key, .rightOption)
-        model.talkKey = .leftControl
-        XCTAssertEqual([setting.key, backend.talkKey], [.leftControl, .leftControl])
-        XCTAssertTrue(model.hasLive)
-    }
-
-    func testAHeldSentenceCanBeStoppedWhileItIsTranscribed() async {
-        let backend = FakeBackend(grants: .executeAndTalk), model = await executing(backend), key = backend.callbacks[0].onTalkKey
-        model.receive(LabEvent(.instruction, run: 1, note: "Open Notes"), generation: model.generation)
-        key(.voice(.speaking))
-        await drainMain()
-        XCTAssertTrue(model.holding && model.canStop)
-        key(.voice(.transcribing))
-        await drainMain()
-        XCTAssertFalse(model.holding)
-        XCTAssertTrue(model.canStop)
-        XCTAssertEqual(model.hud.phase, .planning)
-        model.stop()
-        XCTAssertEqual(backend.runs[0].stops, 1)
-    }
-
-    func testTheNextThingTheUserDoesClearsTheUnheardHint() async {
-        let actions: [(String, @MainActor (AppModel) -> Void)] = [
-            ("type", { $0.pauseForTyping() }), ("send", { $0.submitTask("Open Notes") }), ("stop", { $0.stop() }), ("continue", { $0.continueTask() }),
-        ]
-        for (name, act) in actions {
-            let backend = FakeBackend(grants: .executeAndTalk), model = await executing(backend), key = backend.callbacks[0].onTalkKey
-            model.receive(LabEvent(.stopped, run: 1, reason: .takeoverClick), generation: model.generation)
-            key(.voice(.unheard))
-            key(.voice(.listening))
-            await drainMain()
-            XCTAssertTrue(model.unheard, name)
-            act(model)
-            XCTAssertFalse(model.unheard, name)
-        }
-    }
-
-    /// A tap reports no more than that the connection listens.
-    func testATapLeavesTheResultOnTheCapsule() async {
-        let backend = FakeBackend(grants: .executeAndTalk), model = await executing(backend)
-        model.receive(LabEvent(.finished, run: 1, note: "Saved"), generation: model.generation)
-        backend.callbacks[0].onTalkKey(.voice(.listening))
-        await drainMain()
-        XCTAssertEqual(model.hud.phase, .done)
-        XCTAssertEqual(model.hud.detail, "Saved")
-    }
-
-    func testAHoldWithoutPermissionAsksOnceAndSaysWhatToDo() async {
-        for granted in [true, false] {
-            let backend = FakeBackend(grants: granted ? .executeAndTalk : .execute), model = await executing(backend)
-            backend.callbacks[0].onTalkKey(.needsMicrophone)
-            await drainMain()
-            XCTAssertEqual(backend.permissionCalls.filter { $0.0 == .microphone }.map(\.1), [true])
-            XCTAssertTrue(model.notice?.hasPrefix("Microphone access is \(granted ? "on" : "off")") == true)
-            XCTAssertFalse(model.talking)
-        }
-    }
-
-    func testOnlyARefusedMicrophoneCountsAsRefused() async {
-        let backend = FakeBackend(grants: .execute), model = await executing(backend)
-        await model.refreshPermissions()
-        XCTAssertEqual(model.permissions[.microphone], false)
-        XCTAssertFalse(model.wasRefused(.microphone), "never asked for, so the capsule still says how to talk")
-        backend.callbacks[0].onTalkKey(.needsMicrophone)
-        await drainMain()
-        XCTAssertTrue(model.wasRefused(.microphone))
-        backend.callbacks[0].onTalkKey(.voice(.speaking))
-        await drainMain()
-        XCTAssertFalse(model.wasRefused(.microphone), "allowed in System Settings since")
-    }
-
-    func testAMicrophoneRefusedBeforeThisLaunchOrTakenAwaySinceIsKnownWithoutAsking() async {
-        let backend = FakeBackend(grants: .execute), model = await executing(backend)
-        backend.refusedBySystem = [.microphone]
-        await model.refreshPermissions()
-        XCTAssertTrue(model.wasRefused(.microphone), "the capsule must not say to hold a key that cannot work")
-        XCTAssertEqual(backend.permissionCalls.filter { $0.0 == .microphone }.map(\.1), [false], "looked, never asked")
-        (backend.refusedBySystem, backend.grants[.microphone]) = ([], true)
-        await model.refreshPermissions()
-        XCTAssertFalse(model.wasRefused(.microphone))
-    }
-
-    func testAHoldThatHasTheMicrophoneEndsTheOpenQuestion() async {
-        let (backend, model) = await asking()
-        backend.callbacks[0].onTalkKey(.voice(.speaking))
-        await drainMain()
-        XCTAssertTrue(model.holding)
-        XCTAssertFalse(model.talkPending, "allowed in System Settings while macOS still showed the question")
-        backend.callbacks[0].onTalkKey(.voice(.listening))
-        await drainMain()
-        backend.releasePermission()
-        await drainMain()
-        XCTAssertNil(model.notice, "no late advice about a microphone that already worked")
-    }
-
-    /// A model whose first hold made macOS ask for the microphone.
-    private func asking() async -> (FakeBackend, AppModel) {
-        let backend = FakeBackend(grants: .executeAndTalk), model = await executing(backend)
-        backend.holdPermission = .microphone
-        backend.callbacks[0].onTalkKey(.needsMicrophone)
-        while !backend.isHoldingPermission { await Task.yield() }
-        XCTAssertTrue(model.talkPending && model.isBusy)
-        return (backend, model)
-    }
-
-    func testASecondHoldWhileMacOSAsksStartsNoSecondQuestion() async {
-        let (backend, model) = await asking()
-        backend.callbacks[0].onTalkKey(.needsMicrophone)
-        await drainMain()
-        XCTAssertEqual(backend.permissionCalls.filter { $0.0 == .microphone }.count, 1)
-        XCTAssertTrue(model.talkPending)
-        backend.releasePermission()
-        await drainMain()
-        XCTAssertFalse(model.talkPending || model.isBusy)
-        XCTAssertEqual(model.notice, "Microphone access is on. Hold Right Command and speak.")
-    }
-
-    func testHandsFreeTurnedOnWhileMacOSAsksGetsNoLateNotice() async {
-        let (backend, model) = await asking()
-        await model.toggleTalk()
-        XCTAssertFalse(model.talkPending, "the first press takes the question back, as the button says")
-        // Only the question of the hold is still held.
-        backend.holdPermission = nil
-        await model.toggleTalk()
-        XCTAssertTrue(model.talking)
-        backend.releasePermission()
-        await drainMain()
-        XCTAssertTrue(model.talking)
-        XCTAssertNil(model.notice)
-    }
-
-    func testEndingTheSessionWhileMacOSAsksLeavesNothingBehind() async {
-        let (backend, model) = await asking()
-        model.endSession()
-        XCTAssertFalse(model.talkPending || model.isBusy)
-        backend.releasePermission()
-        await drainMain()
-        XCTAssertNil(model.notice)
-        XCTAssertFalse(model.talkPending || model.talking)
-    }
-
-    func testTheKeyOfAnOldSessionChangesNothing() async {
-        let backend = FakeBackend(grants: .executeAndTalk), model = await executing(backend), old = backend.callbacks[0].onTalkKey
-        old(.voice(.speaking))
-        await drainMain()
-        model.endSession()
-        XCTAssertFalse(model.holding)
-        old(.voice(.speaking))
-        old(.toggleHandsFree)
-        await drainMain()
-        XCTAssertFalse(model.holding || model.talking)
-        XCTAssertEqual(model.hud.phase, .ready)
-    }
-}
-
 /// An answer on the screen and the next instruction spoken: real app state, session, voice engine and brain. No window
 /// is made; the desktop has the bubble in its list for as long as the answer is shown.
 @MainActor final class TalkAfterAnswerTests: XCTestCase {
@@ -602,7 +407,7 @@ import SkySteerCore
         func openApp(_ name: String, commit: (() -> Void) throws -> Void) async throws {}
     }
 
-    private let script = ScriptedModel(), events = EventList(), sink = ListSink(), desk = Desk(), desktop = BubbleDesktop()
+    private let script = ScriptedModel(), events = EventList(), sink = ListSink(), desk = Desk(), desktop = BubbleDesktop(), keys = KeyEvents()
     private var model: AppModel!, bridge: LiveBridge!
 
     override func setUp() async throws {
@@ -617,7 +422,7 @@ import SkySteerCore
             let run = LiveBrainRun(brain: brain, bridge: bridge, screen: LiveScreen(onFailure: {}), takeover: nil) { target, _, status in
                 VoiceInput(target: target, audio: desk.microphone(), connect: { try desk.connect() }, onStatus: status)
             }
-            run.listenToTalkKey(apiKey: "k", log: nil, mayListen: { true }, notify: callbacks.onTalkKey)
+            run.listenToTalkKey(apiKey: "k", log: nil, mayListen: { true }, notify: { [keys] in keys.add($0) })
             return run
         }
         model = await connectedModel(backend)
@@ -648,10 +453,10 @@ import SkySteerCore
         bridge.talk(.pressed)
         await until { self.desk.open == 1 }
         desk.feed()
-        await until { self.model.holding }
+        await until { self.keys.statuses.last == .speaking }
         for _ in 0..<4 { desk.feed() }
         bridge.talk(.released)
-        await until { self.desk.commits == 1 && !self.model.holding }
+        await until { self.desk.commits == 1 && self.keys.statuses.last != .speaking }
         XCTAssertEqual(model.hud.phase, .answered, "it can be read while asking about it")
     }
 
@@ -668,7 +473,7 @@ import SkySteerCore
         await showAnswer(then: [])
         await say()
         desk.final("a", "")
-        await until { self.model.unheard }
+        await until { self.keys.statuses.contains(.unheard) }
         await drainMain()
         XCTAssertEqual(model.hud.phase, .answered)
         XCTAssertEqual(script.calls, 1)

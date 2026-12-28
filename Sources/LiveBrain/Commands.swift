@@ -1,5 +1,5 @@
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// The command set. Coordinates are pixels of the frame the model was shown.
 public enum LiveCommand: Equatable, Sendable {

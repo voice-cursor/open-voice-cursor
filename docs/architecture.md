@@ -1,5 +1,7 @@
 # Architecture and Task Flow
 
+> This page describes `LiveBrain`, the earlier engine. The app now runs `LiveEngine`, which acts on partial speech and does not check targets, windows or pixels before a click. This page will be rewritten when `LiveBrain` is removed.
+
 Open Voice Cursor is a single native Swift macOS menu-bar app built around `LiveBrain`, OpenAI Responses tasks, and OpenAI Realtime voice transcription. It uses Apple frameworks and the Swift standard library only, with no third-party Swift packages, no CLI, and no offline demo product.
 
 ## How a task runs
@@ -63,10 +65,10 @@ flowchart TD
 
 | Target | Responsibility |
 | --- | --- |
-| `Sources/SkySteerApp` | Setup (`Connect OpenAI`), menu bar, explicit start of Execute, floating capsule, and Task History UI. |
+| `Sources/OpenVoiceCursorApp` | The workbench window (Home, Tasks, Settings), Viki at the top right, shortcut and menus, the settings file, and the list of tasks. |
 | `Sources/LiveBrain` | OpenAI Responses requests, WebSocket and HTTPS fallback, connection warm-up, action-line parser, pre-click screen/window/pixel target checks, Accessibility password-field and secure-input checks, action ledger, and input gate. |
-| `Sources/Providers` | OpenAI model verification, warm-up throttling, and OpenAI Realtime voice transcription. |
+| `Sources/Providers` | The services a model can run on (`ModelService`), one client for their three protocols (`ServiceClient`: Responses, Chat Completions, Messages), model verification, warm-up throttling, and OpenAI Realtime voice transcription. |
 | `Sources/MacDesktop` | macOS permissions, takeover monitoring through an event tap that passes every event on unchanged, and `CGEvent` mouse/keyboard synthesis. |
-| `Sources/SkySteerCore` | Shared domain contracts (commands, desktop/window metadata, frames, events, rejections) and static hard-line policy lists (blocked app bundle IDs and the log out and lock screen key chords). |
+| `Sources/OpenVoiceCursorCore` | Shared domain contracts (commands, desktop/window metadata, frames, events, rejections) and static hard-line policy lists (blocked app bundle IDs and the log out and lock screen key chords). |
 
 Unit tests in `Tests/` mirror these five targets and run completely offline using fake screens, fake models, and fake input sinks. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [AGENTS.md](../AGENTS.md) for development commands and safety red lines.

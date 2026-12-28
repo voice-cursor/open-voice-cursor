@@ -1,5 +1,5 @@
 import XCTest
-@testable import SkySteerCore
+@testable import OpenVoiceCursorCore
 
 final class ContractTests: XCTestCase {
     func testPackedImage() throws {

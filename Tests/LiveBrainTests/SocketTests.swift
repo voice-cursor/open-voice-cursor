@@ -1,7 +1,7 @@
 import CoreGraphics
 import Providers
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// The lasting connection, against a made-up server in this process. Nothing here opens a socket or needs a key.

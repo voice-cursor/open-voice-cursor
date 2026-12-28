@@ -1,5 +1,5 @@
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// OpenAI Responses API with SSE streaming, used by Check Model. Tasks are sent by LiveBrain.
 public struct OpenAIResponsesClient: ModelClient {
@@ -61,7 +61,7 @@ public struct OpenAIResponsesClient: ModelClient {
     }
 
     private func urlRequest(_ payload: [String: Any]) throws -> URLRequest {
-        var r = try jsonRequest(ProviderConfig.endpoint, body: payload)
+        var r = try jsonRequest(config.service.baseURL.appendingPathComponent("responses"), body: payload)
         r.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         return r
     }

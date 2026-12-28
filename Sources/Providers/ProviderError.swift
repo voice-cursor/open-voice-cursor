@@ -1,5 +1,5 @@
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// Every failure a provider can report. Messages are short English sentences that never contain
 /// the API key, the user's text, or raw server error bodies.
@@ -29,6 +29,8 @@ public enum ProviderError: Error, Equatable, Sendable {
     /// The model declined, a safety filter fired, or there was nothing usable to execute.
     case refused(String)
     case imageEncoding
+    /// The model's context ended before the reply did.
+    case outOfRoom
     case visionCheckFailed(String)
 
     /// Short code for logs and HUD; never includes user data.
@@ -52,6 +54,7 @@ public enum ProviderError: Error, Equatable, Sendable {
         case .invalidResponse: return "invalid_response"
         case .refused: return "refused"
         case .imageEncoding: return "image_encoding"
+        case .outOfRoom: return "out_of_room"
         case .visionCheckFailed: return "vision_check_failed"
         }
     }
@@ -105,6 +108,7 @@ extension ProviderError {
         case .forbidden, .modelNotFound: next = "Check the model in Settings."
         case .quotaExceeded: next = "Check billing with the provider."
         case .rateLimited(nil), .server, .timeout: next = "Wait a moment, then try again."
+        case .outOfRoom: next = "Give it at least 16,384 tokens on its server, or turn its thinking off with effort none."
         case .network, .streamEnded: next = "Check your connection, then try again."
         default: next = ""
         }
@@ -135,6 +139,7 @@ extension ProviderError: LocalizedError {
         case .invalidResponse(let why): return why
         case .refused(let why): return "The model gave no usable command: \(why)."
         case .imageEncoding: return "The screenshot could not be encoded."
+        case .outOfRoom: return "The model ran out of context before it finished."
         case .visionCheckFailed(let why): return "The vision check failed: \(why)."
         }
     }

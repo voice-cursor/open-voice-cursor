@@ -1,7 +1,7 @@
 import CoreGraphics
 import Providers
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 final class QuickGuardTests: XCTestCase {

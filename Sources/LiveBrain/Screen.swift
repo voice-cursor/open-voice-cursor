@@ -2,7 +2,7 @@ import AppKit
 import AVFoundation
 import CoreImage
 import ScreenCaptureKit
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// Milliseconds on the monotonic clock every timestamp in this brain uses.
 public func nowMs() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e6 }
@@ -210,7 +210,7 @@ public final class LiveScreen: NSObject, LiveFrameSource, SCStreamOutput, SCStre
         configuration.queueDepth = OriginalStore.limit + 3
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .screen,
-                                   sampleHandlerQueue: DispatchQueue(label: "skysteer.live.screen", qos: .userInteractive))
+                                   sampleHandlerQueue: DispatchQueue(label: "open-voice-cursor.live.screen", qos: .userInteractive))
         // Known before it runs, so also a failure during the start is noticed.
         guard begin(stream) else { throw Rejection.streamStalled }
         try await stream.startCapture()

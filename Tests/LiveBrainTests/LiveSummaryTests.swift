@@ -3,13 +3,13 @@ import ImageIO
 import UniformTypeIdentifiers
 import XCTest
 import Providers
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// The real model summarizes a synthetic article longer than the screen. The article is drawn here, never captured;
 /// its scroll and keys move a fake viewport, so nothing reaches the Mac.
-/// Runs only with SKYSTEER_LIVE_SMOKE=1 and OPENAI_API_KEY set. SKYSTEER_LIVE_MODEL picks another model,
-/// SKYSTEER_LIVE_EFFORT sets the reasoning effort, SKYSTEER_LIVE_HTTP=1 sends every request over HTTPS instead of the WebSocket; SKYSTEER_LIVE_VERBOSE=1 also prints each reply line.
+/// Runs only with OVC_LIVE_SMOKE=1 and OPENAI_API_KEY set. OVC_LIVE_MODEL picks another model,
+/// OVC_LIVE_EFFORT sets the reasoning effort, OVC_LIVE_HTTP=1 sends every request over HTTPS instead of the WebSocket; OVC_LIVE_VERBOSE=1 also prints each reply line.
 @MainActor final class LiveSummaryTests: XCTestCase {
     static let sections: [(title: String, body: String, fact: [String])] = [
         ("How it began", "The Harbor Lantern Festival was founded in 1987 by Ada Morrow, a fisherman's daughter who hung the first "
@@ -33,8 +33,8 @@ import SkySteerCore
 
     func testSummarizesAnArticleLongerThanTheScreen() async throws {
         let environment = ProcessInfo.processInfo.environment
-        guard environment["SKYSTEER_LIVE_SMOKE"] == "1", let key = environment["OPENAI_API_KEY"], !key.isEmpty else {
-            throw XCTSkip("Set SKYSTEER_LIVE_SMOKE=1 and OPENAI_API_KEY to run")
+        guard environment["OVC_LIVE_SMOKE"] == "1", let key = environment["OPENAI_API_KEY"], !key.isEmpty else {
+            throw XCTSkip("Set OVC_LIVE_SMOKE=1 and OPENAI_API_KEY to run")
         }
         let article = Article(sections: Self.sections)
         let frames = FakeFrames(article.frame(id: 1))
@@ -45,13 +45,13 @@ import SkySteerCore
         desktop.front = (42, "com.example.reader")
         desktop.bundles = [42: "com.example.reader"]
         let events = Collector()
-        var options = LiveOptions(model: environment["SKYSTEER_LIVE_MODEL"])
+        var options = LiveOptions(model: environment["OVC_LIVE_MODEL"])
         // `none` is the lowest reasoning effort, which GPT-6.1 Terra takes.
-        if let effort = environment["SKYSTEER_LIVE_EFFORT"], !effort.isEmpty { options.effort = effort }
-        let http = environment["SKYSTEER_LIVE_HTTP"] == "1" || environment["SKYSTEER_LIVE_VERBOSE"] == "1"
+        if let effort = environment["OVC_LIVE_EFFORT"], !effort.isEmpty { options.effort = effort }
+        let http = environment["OVC_LIVE_HTTP"] == "1" || environment["OVC_LIVE_VERBOSE"] == "1"
         let socket: @Sendable () throws -> any ResponsesChannel = { try ResponsesSocket(apiKey: key) }
         // Over HTTPS each reply line can be shown; the article is synthetic, so there is nothing private in it.
-        let verbose = environment["SKYSTEER_LIVE_VERBOSE"] == "1"
+        let verbose = environment["OVC_LIVE_VERBOSE"] == "1"
         let reader: LiveReader = { request, log, first, onLine in
             try await LiveAPI.read(request, log: log, onFirst: first) { line in
                 if verbose { print("LIVE_SUMMARY line: \(line)") }

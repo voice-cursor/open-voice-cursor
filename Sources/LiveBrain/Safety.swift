@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
 import Carbon
-import SkySteerCore
+import OpenVoiceCursorCore
 
 /// One accessibility element, compared within this process only and never logged. Identity is `CFEqual` on
 /// the retained element itself; the hash only speeds up lookups and is never taken as identity.

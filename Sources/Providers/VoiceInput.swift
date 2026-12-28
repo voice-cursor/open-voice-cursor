@@ -1,10 +1,12 @@
 import Foundation
-import SkySteerCore
+import OpenVoiceCursorCore
 
 public enum VoiceStatus: String, Sendable {
     case listening, speaking, transcribing, off, failed
     /// What was said had no words in it. Another status follows at once.
     case unheard
+    /// The connection or the microphone was lost and is being opened again. Nothing is heard meanwhile.
+    case reconnecting
 }
 
 /// Finer-grained voice events for UI and tests. Text stays in memory; never log it.

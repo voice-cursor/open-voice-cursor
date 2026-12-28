@@ -8,7 +8,7 @@ Same starting board, same typed prompt, one take each. Shown at 3× speed with r
 
 - **Fastest open-source agent we tested.** 912 ms median between clicks in our Speed Grid test, all ten targets hit. Skydive’s closed model took 704 ms.
 - **Beat Skydive to 256 in our 2048 demo:** 28.3 s against 82.5 s.
-- **Free and open source.** A native Swift menu-bar app, MIT licensed. Bring your own OpenAI key. No account, backend or telemetry.
+- **Free and open source.** A native Swift Mac app, MIT licensed. Bring your own OpenAI key, or choose another service or a local model. No account, backend or telemetry.
 
 Made by **[Voice Cursor](https://www.voicecursor.ai/)**, [#1 Product of the Day on Product Hunt](https://www.producthunt.com/products/voice-cursor). Follow us on [X](https://x.com/VoiceCursor).
 
@@ -23,37 +23,40 @@ Made by **[Voice Cursor](https://www.voicecursor.ai/)**, [#1 Product of the Day 
 
 Our Speed Grid test shows ten targets one at a time on an 8 × 8 grid. The agent has to look again before each click. Skydive had the shortest median gap between hits (704 ms in one run). Open Voice Cursor Quick led the open-source agents at 912 ms and hit all ten targets in all three runs.
 
-We ran all four open-source agents on `gpt-6.1-terra`. Skydive’s model is not public. To try Quick, set [Effort](docs/setup.md#reasoning-effort) to `none` on Terra. This skips reasoning. Standard uses `low`, the default. [See all runs and conditions](docs/arena.md#numbers-used-in-the-readme).
+These figures were measured with the earlier engine, before the change described in the [changelog](CHANGELOG.md). The current one has not been measured on this test yet.
+
+We ran all four open-source agents on `gpt-6.1-terra`. Skydive’s model is not public. To try Quick, set [Thinking effort](docs/setup.md#thinking-effort) to `none` on Terra. This skips reasoning. Standard uses `low`, the default. [See all runs and conditions](docs/arena.md#numbers-used-in-the-readme).
 
 ## Why it is fast
 
-- **Streaming.** Open Voice Cursor checks and runs each command as soon as the model finishes writing its line.
-- **Up to six actions per screenshot.** In 2048, one reply can carry a sequence of arrow keys.
-- **One connection per task.** Turns share a WebSocket and send only what changed.
+- **It starts while you speak.** The model gets your words as they are recognized and acts on the first part that is clear.
+- **Streaming.** Each command runs as soon as the model finishes writing its line, and one reply can hold several.
+- **One connection per session.** Turns share a WebSocket and send only what changed.
 
-[Follow a task from screenshot to click](docs/architecture.md#streaming-and-pre-click-verification).
 
 ## What it can do
 
-Open Voice Cursor is an open-source macOS menu-bar app written in Swift. It uses the screen, mouse and keyboard, so your apps need no plug-ins.
+Open Voice Cursor is an open-source macOS app written in Swift. It uses the screen, mouse and keyboard, so your apps need no plug-ins.
 
-- **Talk or type.** Hold **Right Command** to speak or press it twice for hands-free. Use English, Chinese, Spanish or a mix.
+- **Talk or type.** In voice the microphone stays open and you just speak. Use English, Chinese, Spanish or a mix.
 - **Read and answer.** Ask it to summarize a page. It scrolls, takes notes and shows the answer on screen.
 - **Change course.** Speak or type a correction while it works. Press **Esc** to take over immediately.
+- **See what it did.** The Tasks page shows every request, the picture that went with it and each command that came back.
+- **Make it yours.** Every setting is in the app and in one JSON file.
 
 ## About Voice Cursor
 
 **[Voice Cursor](https://www.voicecursor.ai/)** is a voice interface for your computer: speak to it, and it handles the rest. Its dictation turns speech into clean, formatted text, lets you edit by voice and learns how you spell names. Its **Action Mode** goes further: say what you want done, and Voice Cursor works out the steps, carries them out across your connected apps and shows you the result. Open Voice Cursor is our voice-to-action work in the open, and we’ll keep making it faster and more capable.
 
-- **Open Voice Cursor** (this repository): open source, for macOS. It uses your own OpenAI key and controls the screen, mouse and keyboard directly.
+- **Open Voice Cursor** (this repository): open source, for macOS. It uses your own keys and controls the screen, mouse and keyboard directly.
 - **[Voice Cursor](https://www.voicecursor.ai/)**: dictation, editing by voice and Action Mode across your connected apps, with no API key to set up.
 
 ## Get started
 
 1. [Download Open Voice Cursor](https://github.com/withalignai/open-voice-cursor/releases/latest), open the disk image and drag the app to Applications.
-2. Open the app and allow **Screen Recording** and **Accessibility**.
-3. Paste your OpenAI API key. Pick **GPT-6.1 Terra** (default), **GPT-6.2 Sol** or **GPT-6.3 Astra**, then choose **Check Model**.
-4. Choose **Start Now** and bring a blank TextEdit document to the front. Hold **Right Command**, say “Type hello in the document” and let go. If macOS asks for microphone access, allow it and try again. You can also use the keyboard button to type the instruction.
+2. Follow the three steps the window opens with: connect a model with your API key, choose what hears you (the same key with OpenAI or Google Gemini, another service, or macOS itself), and allow **Screen Recording** and **Accessibility**.
+3. Open a blank TextEdit document, then go back to **Home** and choose **Tap to start with voice**. The window steps aside and Viki appears at the top right.
+4. Say “Type hello in the document”. You can also type the request on **Home**, or click Viki to type at any time.
 
 ### Build from source
 
@@ -63,20 +66,18 @@ cd open-voice-cursor
 CODESIGN_IDENTITY=- Scripts/try.sh
 ```
 
-You need macOS 14+ and Swift 5.10+ (available with Xcode Command Line Tools). The script builds, signs and opens the app.
+You need macOS 14+ and Swift 6.2+ (available with Xcode Command Line Tools). The script builds, signs and opens the app.
 
 ## Safety and privacy
 
-Open Voice Cursor controls your Mac without asking before each step. Stay nearby and press **Esc** to pause immediately. It blocks password managers and recognized password fields. It can run terminal commands as you.
+Open Voice Cursor controls your Mac without asking before each step. It acts on what you say before you finish the sentence, and it does not block any app or field: it can type into password fields, use password managers and run terminal commands as you. Stay nearby. Press **Esc** to pause; when you use the mouse or keyboard yourself, it lets go and looks again.
 
-Screenshots, instructions and audio go directly to OpenAI under your own key. Logs stay on your Mac. Open Voice Cursor has no backend or telemetry and requires no separate account. [Privacy, cost and safety](docs/privacy-and-safety.md) · [Security policy](SECURITY.md)
+Screenshots, selected text and instructions go directly to the service of your model, and audio to the voice service you choose, under your own keys. With macOS speech recognition your voice stays on the Mac. Tasks are kept in memory until you quit, and on your Mac only if you turn on recording. Open Voice Cursor has no backend or telemetry and requires no separate account. [Privacy, cost and safety](docs/privacy-and-safety.md) · [Security policy](SECURITY.md)
 
 ## Learn more
 
 - [Setup and troubleshooting](docs/setup.md) covers permissions, voice controls and known limits.
 - [Test notes](docs/arena.md) include the [original 2048 run](docs/arena.md#2048-run) and [Speed Grid replay](docs/assets/arena-race.gif).
 - [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [Code of conduct](CODE_OF_CONDUCT.md)
-
-Formerly developed as SkySteer.
 
 [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

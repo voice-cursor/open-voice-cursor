@@ -1,6 +1,6 @@
 import CoreGraphics
 import XCTest
-import SkySteerCore
+import OpenVoiceCursorCore
 @testable import LiveBrain
 
 /// The hard lines: blocked apps, password fields, shortcut allowlist. Everything else runs without a question.

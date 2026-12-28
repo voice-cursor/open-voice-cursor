@@ -12,3 +12,4 @@ runs/
 *.key
 *.pem
 *.secret
+__pycache__/

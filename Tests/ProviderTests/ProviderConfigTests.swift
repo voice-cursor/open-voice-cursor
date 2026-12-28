@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
 @testable import Providers
-import SkySteerCore
+import OpenVoiceCursorCore
 
 final class ProviderConfigTests: XCTestCase {
     func testAModelAndAKeyAreNeededBeforeAnythingIsSent() {

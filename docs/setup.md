@@ -1,70 +1,139 @@
 # Setup, Permissions, and Troubleshooting
 
-This guide covers the first task, voice and controls, known limits, keeping macOS permissions across rebuilds, troubleshooting permission or model-check errors, and exporting single-task diagnostics. What is sent to OpenAI and what a task may do by itself is in [Privacy, cost and safety](privacy-and-safety.md).
+This guide covers the first task, voice and controls, settings, known limits, keeping macOS permissions across rebuilds, troubleshooting, and looking back at tasks. What is sent to OpenAI and what a task may do by itself is in [Privacy, cost and safety](privacy-and-safety.md).
 
 ## First task
 
-You need your own OpenAI API key with billing and access to an image-capable model. The default is `gpt-6.1-terra`. Under **Connect OpenAI** in the setup window you can pick GPT-6.1 Terra, GPT-6.2 Sol or GPT-6.3 Astra, or choose **Other…** and type another model. Model checks and warm-up requests send synthetic images and can incur charges before your first task.
+You need your own OpenAI API key with billing and access to an image-capable model. The default is `gpt-6.1-terra`. The check of a key sends a synthetic image, and the connection opened ahead sends the app's instructions; both can incur charges before your first task.
 
-**Execute controls your Mac for real and does not ask before each step.** A step can send, delete or buy something. Start with a blank document, and hide private windows and notifications: each planning turn sends a screenshot of your main display to OpenAI.
+**A session controls your Mac for real and does not ask before each step.** A step can send, delete or buy something. Start with a blank document, and hide private windows and notifications: screenshots of your displays are sent to OpenAI.
 
-1. Under **Allow Mac Access**, choose **Allow** for **Screen Recording** and **Accessibility**, before pasting your key. macOS may ask to quit and reopen Open Voice Cursor, which clears a pasted key that has not been checked yet.
-2. Paste your key, choose **Check Model**, and wait for **Connected**.
-3. Read the lines above **Start Now** and choose **Start Now**. The floating capsule then shows a keyboard, a microphone and an ✕ button, and says how to talk. The microphone stays closed until you do. Move the mouse or press a key once, so Open Voice Cursor knows it can notice you.
-4. Bring a blank TextEdit document to the front on your main display and choose the keyboard button, **Type a task**, on the capsule.
-5. Enter `Type hello in the document.` and press **Send**.
+1. Open **Settings → Permissions** and choose **Allow** for **Screen Recording** and **Accessibility**. System Settings opens with a card over it: drag Open Voice Cursor from the card into the list. From macOS 27.3 on, the card says what to switch on instead. macOS may ask to quit and reopen Open Voice Cursor.
+2. In the first step of the setup, choose a service and paste your key. **Settings → Models** has the same. If your shell exports `OPENAI_API_KEY`, **Home** and this page offer it: **Use This Key** checks and saves it in one step.
+3. Open a blank TextEdit document, then come back to **Home**. The Dock icon brings the window back.
+4. Type `Type hello in the document.` and press Return, or choose **Tap to start with voice** and say it. The window steps aside and Viki appears at the top right.
 
-Choose **End Session**, the ✕ button on the capsule, to turn Execute off and stop screen capture, or **Quit Open Voice Cursor** to exit. Open Voice Cursor never starts Execute by itself: after a changed key, model, reasoning effort or permission, or an ended session, you start it again with **Start Now** on the capsule, which stays on screen, or in **Settings…**.
+The stop button beside Viki ends the running task. With no task running it ends the session and stops screen capture. A session never starts by itself: after a changed key, model, thinking effort or permission you start it again.
 
 ### Building from source
 
-The three commands are in the [README](../README.md#build-from-source). Building from source needs **macOS 14+** with **Swift 5.10+**. It has been built and tested with Swift 6.3 and 6.4 (Xcode 26 and 27); older versions are untested. Install Xcode Command Line Tools with `xcode-select --install` if needed.
+The three commands are in the [README](../README.md#build-from-source). Building from source needs **macOS 14+** with **Swift 6.2+**. Install Xcode Command Line Tools with `xcode-select --install` if needed.
 
-`CODESIGN_IDENTITY=-` uses ad-hoc signing so the build does not pick up an existing signing certificate from your keychain. The script builds, signs, verifies, and opens `dist/try/Open Voice Cursor.app` with `OPENAI_API_KEY` cleared from the launch environment. Look for the cursor icon in the menu bar. If Open Voice Cursor is already running, choose **Quit Open Voice Cursor** first. To keep permissions across rebuilds with a personal local certificate, see [Keeping permissions across rebuilds](#keeping-permissions-across-rebuilds).
+`CODESIGN_IDENTITY=-` uses ad-hoc signing so the build does not pick up an existing signing certificate from your keychain. The script builds, signs, verifies, and opens `dist/try/Open Voice Cursor.app` with `OPENAI_API_KEY` cleared from the launch environment. If Open Voice Cursor is already running, choose **Quit Open Voice Cursor** first. To keep permissions across rebuilds with a personal local certificate, see [Keeping permissions across rebuilds](#keeping-permissions-across-rebuilds).
 
 ## Voice and controls
 
-**To speak a task**, hold **Right Command**, speak, and let go. The microphone is open only while you hold the key, and letting go ends the sentence. The first time, macOS asks for microphone access: allow it, then hold the key again. A tap does nothing, and Right Command still works in shortcuts, which drop what you were saying.
+**Voice.** With the microphone open you see Viki's face above a small pill that says **Listening** or names the task. What sounds like speech goes to your voice model, and a short pause in the middle of a sentence does not cut it.
 
-For **hands-free**, press Right Command twice, or choose the microphone button in the capsule or **Talk** in the menu bar. The microphone then stays open, everything it hears streams to OpenAI, and OpenAI hears where each sentence ends, so a short pause in the middle of one does not cut it. Holding the key does nothing more. The same button or double press, or **Stop Talking** in the menu bar, turns it off. Every session starts with hands-free off.
+**Typing.** With the microphone off you see a field with a small Viki in it. Click the field, type and press Return.
 
-The capsule shows **Listening** while you speak and **Transcribing** while your words are turned into text. Speech is streamed to OpenAI Realtime transcription, which detects the language, so you can speak or type in English, Chinese, Spanish or a mix. The languages and keyboards set up on your Mac and the names of open apps go with it as hints, so app names are easier to get right. The interface is in English. A running task stops its input as soon as you start speaking. Open Voice Cursor plans and acts only once your sentence is complete. When no words were heard, the task goes on by itself from a new picture.
+**Switching.** Click Viki, or press the shortcut in any app. From voice, this opens the field while the microphone stays open and the task is not stopped; what you say while you type is not taken for a request. Return or **Esc** closes the field and brings Viki back. From typing, it opens the microphone. The shortcut is **⌃ Space**, or **⌃⌥⌘ R** if macOS already uses **⌃ Space**, for example to switch keyboards. Without a session it starts one.
 
-If another app already uses Right Command, choose **Change** next to **Talk Key** in **Settings…** and press the key you want: the right Command, Option, Control or Shift, or the left Option or Control. It works at once and is remembered.
+**Microphone.** In voice the microphone stays open, so you just talk; there is no key to hold. Right-click Viki to turn it off or on.
 
-The task, the microphone and the session end separately:
+If the microphone or the connection for speech is lost, Viki says **Reconnecting…** and tries again up to five times. After that you can still type.
+
+Your [voice model](#voice-models) turns speech into words. The services detect the language, so you can speak English, Chinese, Spanish or a mix; macOS listens for one language you choose. The names of open apps go along as hints where the model takes them, so app names are easier to get right. The interface is in English. Open Voice Cursor starts on the first part that is clear, while you are still speaking. What you say later can extend, correct or cancel the rest, but not undo what was already sent.
+
+Drag Viki to move the panel to the left, the middle or the right. Right-click for the microphone, **Continue**, settings and **End Session**.
 
 | To do this | Use this |
 | --- | --- |
-| Take over | Press **Esc**. Input stops at once and the task pauses with what it has done. Clicking, dragging, scrolling, typing in another app and moving the mouse do not pause it. **Esc** also drops a sentence you are still saying. |
-| Go on after taking over | **Continue**. Open Voice Cursor looks at the screen as it is now and does not repeat what it already sent. |
-| Add to or correct a task | The keyboard button, now **Add to task**, pauses it while you type. Or hold **Right Command** and say it. |
-| Stop a task by button | **Stop** in the menu bar. The task is over, the microphone and session stay. |
-| Stop a task by voice or text | Say or type it in your own words. Input pauses as soon as you start speaking. Ending the task takes a reply from the model, which tells stopping the work from pressing a Cancel button. Use **Esc** or **Stop** when it must not depend on that. |
-| Turn hands-free off | The microphone button, Right Command twice or **Stop Talking** in the menu bar. The microphone closes at once; a sentence you were saying is still carried out, except words begun in about the last half second, which OpenAI has not yet recognized as speech. It stays off until you turn it on again. |
-| Turn Execute off | **End Session**. |
-| Try faster replies | With GPT-6.1 Terra, set [**Effort**](setup.md#reasoning-effort) under **Connect OpenAI** in **Settings…** to `none`. It skips reasoning and may make more mistakes. |
+| Take over | Press **Esc**. The task pauses with what it has done. When you click, scroll or type yourself, the task drops what it had planned and goes on from a new picture; while you move the mouse, its clicks wait. While you type in Viki's field, **Esc** only closes the field. |
+| Go on after taking over | **Continue**, in the menu of Viki or in the menu bar, or say so. Open Voice Cursor looks at the screen as it is now. |
+| Add to or correct a task | Say it, or type it. The task is not stopped. As with any key of yours, it looks at the screen again while you type. |
+| Stop a task | The stop button beside Viki, **Stop** in the menu bar, or **Esc** twice. The session stays. |
+| Stop a task by voice or text | Say or type it in your own words. This takes a reply from the model. Use **Esc** or the stop button when it must not depend on that. |
+| End the session | The stop button when no task runs, or **End Session** in the menu bar. |
 
-Ask about what is on the screen, such as "Summarize this page", and the answer appears in a bubble next to what it is about, or under the capsule when it is about nothing on the screen. Long answers scroll, and right-click copies. Open Voice Cursor takes notes as it scrolls through a long page and answers from them. The bubble stays until you close it with the button that appears when you point at it, the next task begins or the session ends.
+An answer appears on the screen next to what it is about, or in a card under Viki. **Settings → Voice → Read answers aloud** also speaks it while the microphone is on; talk over it, or press **Esc**, to cut it short. The card shows the first lines; click it to read all of it on the task's page.
 
-**Done** means that a picture taken after the last step, or the text field itself, showed the result. Otherwise the status under the capsule says **No Action**, **Not Verified**, **Question**, or **Failed** and why. Only **Done** goes away by itself, after 2 seconds. The final look only looks: it never sends input.
+## Settings
+
+Everything is in **Settings**, with a search. **Advanced → Edit as JSON** shows the same settings as the file `~/.config/open-voice-cursor/config.json`. Saving the file applies it, in the app or in your own editor. A setting left out has its default:
+
+| Name | Values |
+| --- | --- |
+| `provider`, `services` | See [Model services](#model-services) |
+| `model`, `effort` | See [Thinking effort](#thinking-effort) |
+| `fast` | `true` asks OpenAI for the faster service tier for tasks, which costs more |
+| `actionSpeed` | `fast`, `normal`, `slow`: the pause between two actions |
+| `startIn` | `last`, `voice`, `typing`: what the shortcut opens |
+| `readAloud` | `true` also speaks answers and questions while the microphone is on; off by default |
+| `theme` | `system`, `dark`, `light` |
+| `shortcuts.switchMode` | Such as `ctrl+space` or `cmd+shift+k`; empty turns it off |
+| `instructions` | Your own standing words, sent with every request, at most 32,768 bytes |
+| `recordSessions` | `true` keeps [recordings](#recordings) on this Mac |
+
+A file that cannot be read is left as it is, and **Settings** says what is wrong with it. The API key is never in this file.
+
+## Model services
+
+**Settings → Models** shows the model in use and the services it can come from:
+
+- **Connect** a provider with its key. The key is checked with the provider, which costs nothing, and kept in the Keychain for that address only.
+- **Ollama and LM Studio** show up by themselves once their server runs. Only their models that can see pictures are listed.
+- **Add another provider** needs an address and, if the server asks for one, a key. How to talk to it is found out from its list of models; **Advanced** lets you say it yourself.
+- **Change** picks the model. It is tried with a test picture first, and one that clicks in the wrong place is not taken. The model you had stays in use then.
+
+In the settings file the same is `provider`, `model` and `services`:
+
+| `provider` | Address | Protocol | Key |
+| --- | --- | --- | --- |
+| `openai` | `https://api.openai.com/v1`, fixed | Responses | `OPENAI_API_KEY` |
+| `anthropic` | `https://api.anthropic.com/v1` | Messages | `ANTHROPIC_API_KEY` |
+| `gemini` | `https://generativelanguage.googleapis.com/v1beta/openai` | Chat Completions | `GEMINI_API_KEY` |
+| `openrouter` | `https://openrouter.ai/api/v1` | Chat Completions | `OPENROUTER_API_KEY` |
+| `ollama` | `http://localhost:11434/v1` | Chat Completions | None |
+| `lmstudio` | `http://localhost:1234/v1` | Chat Completions | None |
+
+Your own servers stand under `services`, and the address of a known one other than OpenAI can be changed there:
+
+```json
+{
+  "provider": "work",
+  "model": "some-model",
+  "services": {
+    "work": { "name": "Work gateway", "baseURL": "https://llm.example.com/v1", "protocol": "chat", "needsKey": true }
+  }
+}
+```
+
+`protocol` is `chat` (the default), `responses` or `messages`. An address must start with `https://` unless it is on this Mac or in your own network.
+
+- **Small local models often fail the test picture.** A model has to find things on a screen, not only describe them.
+- **Local models need room.** On a Mac with 24 GB of memory Ollama gave a model 4,096 tokens, which is too little here. Start it with `OLLAMA_CONTEXT_LENGTH=16384` or more.
+- **Only OpenAI keeps the session on one connection.** Every other service is sent the session again with each request.
+
+## Voice models
+
+The model that turns what you say into words is chosen apart from the one that does the tasks, in the second step of the setup or in **Settings → Voice**. A choice is tried before it is kept. No sound is sent for that.
+
+| `voice.provider` | Model | Key |
+| --- | --- | --- |
+| `openai` | `gpt-live-transcribe` | The one from **Settings → Models**, `OPENAI_API_KEY` |
+| `gemini` | `gemini-transcribe-live-1` | The one from **Settings → Models**, `GEMINI_API_KEY` |
+| `deepgram` | `nova-3` | `DEEPGRAM_API_KEY` |
+| `elevenlabs` | `scribe_v3_live` | `ELEVENLABS_API_KEY` |
+| `mac` | macOS speech recognition, in the language of `voice.language`, such as `zh-CN` | None |
+| `off` | None: you only type | None |
+
+`mac` needs macOS 26 or later on a Mac that supports it, and may have to get the language from Apple first. `voice.model` names another streaming model of the same service.
+
+**Skip** in the setup leaves the listening to macOS. Where macOS cannot do it, voice stays off: the voice button is gray, and the shortcut opens the field to type in.
+
+With OpenAI as the voice service, OpenAI also reads answers aloud. Otherwise the voice of your Mac does.
 
 ## Known limits
 
-- **Hands-free hears the room.** With music, a video or other people talking nearby, it can still take their words for an instruction; use the talk key there.
+- **macOS speech recognition hears one language.** Words of another come out wrong, and it is less accurate with names than a voice model.
+- **An open microphone hears the room.** With music, a video or other people talking nearby, it can take their words for a request; turn the microphone off and type there.
 - **A keychain prompt after each rebuild.** A build signed without an Apple team identity, as with `CODESIGN_IDENTITY=-`, counts as a new app to the keychain. Once you have saved a key, macOS asks for your login keychain password at the first launch after a rebuild, and Open Voice Cursor shows no window until you answer. **Always Allow** stops the prompt for that build.
-- **Voice needs more models.** The talk key uses `gpt-live-transcribe` and hands-free `gpt-transcribe`, which **Check Model** does not test. Your OpenAI key needs access to it as well as to the task model. Typed tasks work without it.
+- **Voice is a model of its own.** Your key needs access to it as well as to the task model. Typed tasks work without it.
 
-## Everyday controls
+## Thinking effort
 
-- **Start another task:** Choose **Type a Task** from the floating panel or the menu-bar cursor icon, or reopen Open Voice Cursor from Finder or Spotlight. During a session, reopening Open Voice Cursor jumps straight to the task field when no task is running and hands-free is off.
-- **Close the input field without losing text:** Press **Esc** to close the task field while keeping your draft.
-- **Settings and session lifecycle:** **Settings…** stays in the menu-bar cursor menu. Choose **End Session** on the capsule or in **Settings…** to stop screen capture. The capsule stays, with **Start Now** to begin again. **Stop** in the menu bar interrupts an active task while keeping the session open.
-- **Pause, continue, stop:** See [Voice and controls](#voice-and-controls) for what each control ends and what it keeps.
-
-## Reasoning effort
-
-Set **Effort** under **Connect OpenAI** in **Settings…** to choose how much the model reasons during tasks. The setting changes one request field, `reasoning.effort`, and the picker shows the values that field takes. It offers only the values the chosen model's [OpenAI model page](https://developers.openai.com/api/docs/models) lists:
+**Settings → Models → Thinking** sets how much the model reasons during tasks. It changes one request field, `reasoning.effort`, and offers only the values the chosen model's [OpenAI model page](https://developers.openai.com/api/docs/models) lists:
 
 | Model | Efforts |
 | --- | --- |
@@ -73,18 +142,9 @@ Set **Effort** under **Connect OpenAI** in **Settings…** to choose how much th
 | GPT-6.3 Astra (`gpt-6.3-astra`) | `low`, `medium`, `high`, `xhigh`, `max` |
 | A model typed under **Other…** | `none`, `low` |
 
-`low` is the default. `none` skips reasoning and may make more mistakes on complex tasks; Sol and Astra reject it. Higher values are slower and more careful.
+`low` is the default. `none` skips reasoning and may make more mistakes on complex tasks; Sol and Astra reject it. Higher values are slower and more careful. Checks always send `low`, so a key that passes does not show that a typed model supports `none`.
 
-The model and effort you choose are remembered for the next launch; the key stays in the Keychain. For scripted runs, set them before launch; **Check Model** is still needed after each launch:
-
-```sh
-defaults write io.github.withalignai.skysteer model gpt-6.3-astra
-defaults write io.github.withalignai.skysteer effort medium
-```
-
-Only tasks use this setting. **Check Model** and warm-up requests always send `low`, so passing **Check Model** does not show that a typed model supports `none`. The service tier, screenshot quality, context, and every safety check stay the same.
-
-Once **Check Model** passes, the step folds to the model and effort, such as `GPT-6.1 Terra · low`; open it to change them. Switching ends a running session, so choose **Start Now** again. If **Check Model** already passed for the same key and model, the result still counts. Changing the model returns to `low`.
+Changing the model or the effort ends a running session. Another model starts at `low` and is checked by the next start.
 
 ## Keeping permissions across rebuilds
 
@@ -93,16 +153,16 @@ Quickstart passes `CODESIGN_IDENTITY=-` (ad-hoc signing) so local builds do not 
 If you want macOS to keep permissions across rebuilds without touching a company certificate, create a personal local self-signed Code Signing certificate and pass it explicitly:
 
 1. Open **Keychain Access → Certificate Assistant → Create a Certificate…**.
-2. Set **Name** to `SkySteer Local Development`.
+2. Set **Name** to `Open Voice Cursor Local Development`.
 3. Set **Identity Type** to **Self Signed Root** and **Certificate Type** to **Code Signing**.
 4. Build and launch with:
 
 ```sh
-CODESIGN_IDENTITY="SkySteer Local Development" Scripts/try.sh
+CODESIGN_IDENTITY="Open Voice Cursor Local Development" Scripts/try.sh
 ```
 
-- When switching from ad-hoc signing to a certificate for the first time, remove the old Open Voice Cursor entry in **System Settings → Privacy & Security** and grant permissions once more. Subsequent rebuilds with that certificate keep them.
-- Note: if you run `Scripts/try.sh` or `Scripts/package.sh` with `CODESIGN_IDENTITY` unset, packaging auto-detects the first valid **SkySteer Local Development**, **Apple Development**, or **Developer ID Application** certificate in your keychain before falling back to ad-hoc signing (`-`). Keep `CODESIGN_IDENTITY=-` (or your personal `SkySteer Local Development` name) when you do not want auto-detection.
+- When switching from ad-hoc signing to a certificate for the first time, choose **Allow** again in **Settings → Permissions** and grant permissions once more. Subsequent rebuilds with that certificate keep them.
+- Note: if you run `Scripts/try.sh` or `Scripts/package.sh` with `CODESIGN_IDENTITY` unset, packaging auto-detects the first valid **Open Voice Cursor Local Development**, **Apple Development**, or **Developer ID Application** certificate in your keychain before falling back to ad-hoc signing (`-`). Keep `CODESIGN_IDENTITY=-` (or your personal `Open Voice Cursor Local Development` name) when you do not want auto-detection.
 
 ## Troubleshooting permissions
 
@@ -110,36 +170,40 @@ Open **System Settings → Privacy & Security** and check the entry for the Open
 
 | Permission | Symptom | What to do |
 | --- | --- | --- |
-| **Screen Recording** *(Screen & System Audio Recording on some Macs)* | Execute cannot start | Allow Open Voice Cursor to capture the display, then retry **Start Now**. If it is already enabled, quit and reopen Open Voice Cursor. |
-| **Accessibility** | Execute cannot start, or a task stops because Open Voice Cursor has not seen your mouse or keyboard | Enable Open Voice Cursor in **Accessibility**, then retry **Start Now**. After **Start Now**, move the mouse or press a key once before the first task. |
-| **Microphone** | Holding the talk key or hands-free does nothing | Allow Open Voice Cursor in **Microphone**, check the selected sound input, or use **Type a Task**. |
+| **Screen Recording** *(Screen & System Audio Recording on some Macs)* | A session cannot start | Allow Open Voice Cursor to capture the display, then start again. If it is already enabled, quit and reopen Open Voice Cursor. |
+| **Accessibility** | A session cannot start, or ends because Esc can no longer be watched | Enable Open Voice Cursor in **Accessibility**, then start again. |
+| **Microphone** | The session opens for typing instead of voice | Allow Open Voice Cursor in **Microphone** and check the selected sound input. |
 
-Turning Screen Recording or Accessibility off ends Execute. Turning it on again does not start it: choose **Start Now**.
+If a switch is on in System Settings but Open Voice Cursor still shows **Allow**, macOS remembers a build with another signature. Choose **Allow**: the first time after each launch, that clears what macOS remembers for this bundle ID and permission, also for other copies of the app, and you add the app again.
 
-## Check Model and Gatekeeper
+Turning Screen Recording or Accessibility off ends the session. Turning it on again does not start one.
 
-`Scripts/try.sh` ignores your shell’s `OPENAI_API_KEY`. If you launch Open Voice Cursor another way and it inherits that variable, Open Voice Cursor can use it when the key field is empty. **Forget Key** ends the session, clears the pasted key and removes it from the Keychain, where Open Voice Cursor saves a key once it passes **Check Model**. To remove an inherited key, quit and reopen the app without that variable.
+## API key and Gatekeeper
 
-- **Check Model fails:** Verify OpenAI billing, access to the selected image-capable model (default `gpt-6.1-terra`), and the key pasted in the app. If your account does not have access to the default model, open **Connect OpenAI** in **Settings…** and enter another image-capable OpenAI model.
+When no key is saved, Open Voice Cursor asks your login shell once whether it exports `OPENAI_API_KEY`, and offers that key. It is used only after you choose **Use This Key**, and is then saved like a pasted one. `Scripts/try.sh` does not pass your shell’s key to the app. If you launch Open Voice Cursor another way and it inherits that variable, Open Voice Cursor uses it when no key is saved. **Forget** ends the session and removes the saved key from the Keychain. To remove an inherited key, quit and reopen the app without that variable.
+
+A key is saved once it has passed a check with the chosen model, and is not checked again at each launch.
+
+- **The check fails:** Verify OpenAI billing, access to the selected image-capable model (default `gpt-6.1-terra`), and the key. If your account does not have access to the default model, choose another one in **Settings → Model**.
 - **macOS blocks a copied app:** Build from a checkout you trust on your own Mac instead of copying an unsigned or ad-hoc bundle from elsewhere. Keep Gatekeeper enabled.
 
-## Task History and diagnostics
+## Tasks
 
-Choose **Task History…** from the menu-bar cursor icon to inspect recent tasks. Each row shows the date, duration, time to first real input, and how the task ended. Open a row to inspect its step timeline. Tasks from older versions may still show previews and approvals.
+The **Tasks** page lists what you asked for, with its result, app, number of requests and time. Open one to see:
 
-To report a slow or failed task, choose **Export This Task…** and attach the exported file yourself. The export contains that single task only.
+- **Commands:** each request, the time to its first command, and every command as the model wrote it. **Sent** means that macOS took the input, not that it worked. At the right is the picture that went with the request, with the point of the command.
+- **Prompts:** the message, the reply and the instructions of each request.
 
-Local trace logs live in `~/Library/Logs/SkySteer/` and are never uploaded. They record timings, action names, counts, fixed reason codes, and the packaged build revision only — never API keys, screenshots, audio, transcripts, or task text.
+Tasks and pictures are kept in memory and are gone when you quit. The last 500 tasks and 120 pictures are kept. **Copy Trace** copies one task as text, without pictures. It contains what you said and what was typed, so read it before you share it.
 
-### Session recordings for review
+### Recordings
 
-To review what a task saw and did, turn on **Record Sessions for Review** in the menu bar. It is off by default, stays on across restarts once you turn it on, until you turn it off, and never uploads anything. While it is on, a small red dot marks the cloud icon on the capsule during a session. Turning it on affects only subsequent sessions or tasks; turning it off lets events already queued finish writing and records nothing new after that.
+To keep tasks, turn on **Record sessions** in **Settings → Privacy**. It is off by default, stays on across restarts until you turn it off, and never uploads anything. While it is on, a small red dot marks Viki. Recorded tasks are listed again at the next launch. Turning it on in the middle of a task records the engine's events from there on, but lists only tasks begun afterwards.
 
-- **Location and permissions:** Each recorded session creates a `0700` folder at `~/Library/Logs/SkySteer/recordings/<session>/` with `0600` files.
-- **What is saved:** `meta.json` (build revision, model, and matching trace filename), `events.jsonl` (typed or final spoken instructions, mid-task additions, requests, raw `model_reply` entries with every received line in `lines`/`text`, `processed_lines`, `stream_complete`, and optional `cancelled`/`failure`, `line_rejected` entries, commands with full arguments and outcomes, notes, answers, `ask_user` questions and replies, and task outcomes), and the exact JPEG bytes uploaded on each request (plus any full-resolution `inspect` crop). Earlier screenshots that a request sends again are files already saved with the request that first sent them. Audio, API keys, request headers, and environment variables are never recorded.
-- **Passwords:** Even when typing into a password field is refused, the attempted text stays in `command.args.text` and `model_reply`, and any password you speak or type yourself stays in the recorded instruction text. Do not enter or speak passwords while recording is on.
-- **Disk space:** Roughly 170 KB per model request (one JPEG per request), plus a small JSONL log.
-- **How to delete:** Choose **Show Recordings in Finder** from the menu bar and delete individual session folders or the entire `recordings` folder.
+- **Location and permissions:** Each recorded session creates a `0700` folder at `~/Library/Logs/Open Voice Cursor/recordings/<session>/` with `0600` files.
+- **What is saved:** `meta.json` (build revision and model), `events.jsonl` (your words, the message of each request, commands with their arguments and results, answers and questions), one `task-….json` for each task, and the exact JPEG bytes sent with each request. Audio, API keys, request headers, and environment variables are never recorded.
+- **Passwords:** Text typed into a password field is recorded like any other, and so is a password you speak or type to it. Do not enter or speak passwords while recording is on.
+- **How to delete:** Choose **Show in Finder** next to **Recordings folder** and delete individual session folders or the entire `recordings` folder.
 
 ## Building with an AI coding agent
 
@@ -150,9 +214,9 @@ In this Open Voice Cursor checkout, check macOS and Swift first. Read
 Scripts/try.sh and Scripts/package.sh. Stop if this is an old checkout,
 Open Voice Cursor is running, or the output would replace an existing app.
 Build only with:
-  unset OPENAI_API_KEY SKYSTEER_LIVE_OPENAI
+  unset OPENAI_API_KEY OVC_LIVE_OPENAI
   CODESIGN_IDENTITY=- Scripts/package.sh --skip-cli --out "$PWD/dist/try"
 Report the verified app path and explain how I can open it. Do not
 launch anything, request or read keys, grant permissions, change
-security settings, or start Execute.
+security settings, or start a session.
 ```

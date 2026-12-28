@@ -15,10 +15,10 @@
 ## Scope
 
 - [ ] `live` (`LiveBrain`)
-- [ ] `app` (`SkySteerApp` / `Support`)
+- [ ] `app` (`OpenVoiceCursorApp` / `Support`)
 - [ ] `mac` (`MacDesktop`)
 - [ ] `providers` (`Providers`)
-- [ ] `core` (`SkySteerCore`)
+- [ ] `core` (`OpenVoiceCursorCore`)
 - [ ] `scripts` (`Scripts`)
 - [ ] `docs`
 
@@ -26,8 +26,8 @@
 
 <!-- List the exact offline commands you ran. -->
 
-- [ ] `unset OPENAI_API_KEY SKYSTEER_LIVE_OPENAI && swift build` passes
-- [ ] `unset OPENAI_API_KEY SKYSTEER_LIVE_OPENAI && swift test` passes offline (no network, no real desktop capture, no OS input injection)
+- [ ] `unset OPENAI_API_KEY OVC_LIVE_OPENAI && swift build` passes
+- [ ] `unset OPENAI_API_KEY OVC_LIVE_OPENAI && swift test` passes offline (no network, no real desktop capture, no OS input injection)
 - [ ] `CODESIGN_IDENTITY=- Scripts/package.sh --skip-cli` succeeds (if app or packaging changed)
 - [ ] Manual verification performed (if UI or macOS integration changed — describe macOS version and setup, or note not run)
 
