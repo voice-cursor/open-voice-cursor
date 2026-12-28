@@ -101,9 +101,26 @@ Your own servers stand under `services`, and the address of a known one other th
 
 `protocol` is `chat` (the default), `responses` or `messages`. An address must start with `https://` unless it is on this Mac or in your own network.
 
-- **Small local models often fail the test picture.** A model has to find things on a screen, not only describe them.
+OpenAI keeps the session on one open connection, and Anthropic keeps it for a few minutes. Every other service is sent the session again with each request.
+
+### Claude
+
+1. In **Settings → Models**, connect **Anthropic** with a key from the Claude Console.
+2. Choose **Change** and pick a Claude model. It is tried with a test picture before it is used.
+3. Pick a [voice model](#voice-models). Anthropic has none, and without one you type.
+
+Each request carries only what is new: the session stays with Anthropic as a [message thread](https://platform.claude.com/docs/en/build-with-claude/message-threads), a beta feature. If a thread is lost or refused, Open Voice Cursor sends the whole session again and goes on.
+
+### Local models
+
+1. Start **Ollama** or **LM Studio** with a model that can see pictures. It appears under **Settings → Models** by itself.
+2. For another server, such as `mlx-vlm` or `llama.cpp`, choose **Add another provider** and enter its address, for example `http://127.0.0.1:8080/v1`.
+3. Choose **Change** and pick the model. It is tried with a test picture before it is used.
+
+- **Small models often fail the test picture.** A model has to find things on a screen, not only describe them. One that passes can still miss small targets on a real screen.
 - **Local models need room.** On a Mac with 24 GB of memory Ollama gave a model 4,096 tokens, which is too little here. Start it with `OLLAMA_CONTEXT_LENGTH=16384` or more.
-- **Only OpenAI keeps the session on one connection.** Every other service is sent the session again with each request.
+- **Thinking counts as part of the reply,** which may have 4,096 tokens. Open Voice Cursor asks for little thinking. A reply that ends before the first command is asked for once more without thinking. If that fails too, limit thinking in the server or load a model that thinks less.
+- **Requests to this Mac do not go through a system proxy.**
 
 ## Voice models
 
@@ -133,7 +150,7 @@ With OpenAI as the voice service, OpenAI also reads answers aloud. Otherwise the
 
 ## Thinking effort
 
-**Settings → Models → Thinking** sets how much the model reasons during tasks. It changes one request field, `reasoning.effort`, and offers only the values the chosen model's [OpenAI model page](https://developers.openai.com/api/docs/models) lists:
+**Settings → Models → Thinking** sets how much the model reasons during tasks. It changes one request field, `reasoning.effort` for OpenAI and `output_config.effort` for Claude, and offers only the values the chosen model takes ([OpenAI models](https://developers.openai.com/api/docs/models)):
 
 | Model | Efforts |
 | --- | --- |
@@ -141,6 +158,8 @@ With OpenAI as the voice service, OpenAI also reads answers aloud. Otherwise the
 | GPT-6.2 Sol (`gpt-6.2-sol`) | `low`, `medium`, `high`, `xhigh`, `max` |
 | GPT-6.3 Astra (`gpt-6.3-astra`) | `low`, `medium`, `high`, `xhigh`, `max` |
 | A model typed under **Other…** | `none`, `low` |
+| Claude Opus 5.6, Sonnet 5.6 and Haiku 5.5 | `low`, `medium`, `high`, `xhigh`, `max` |
+| Models of other services | All of them, and **Automatic**, which leaves the choice to the service |
 
 `low` is the default. `none` skips reasoning and may make more mistakes on complex tasks; Sol and Astra reject it. Higher values are slower and more careful. Checks always send `low`, so a key that passes does not show that a typed model supports `none`.
 
@@ -189,10 +208,16 @@ A key is saved once it has passed a check with the chosen model, and is not chec
 
 ## Tasks
 
-The **Tasks** page lists what you asked for, with its result, app, number of requests and time. Open one to see:
+The **Tasks** page lists what you asked for, with its result, app, number of requests, cost and time. Open one to see:
 
 - **Commands:** each request, the time to its first command, and every command as the model wrote it. **Sent** means that macOS took the input, not that it worked. At the right is the picture that went with the request, with the point of the command.
 - **Prompts:** the message, the reply and the instructions of each request.
+
+The cost is an estimate from the tokens the service counted and its list prices of December 2026. Each request shows its own tokens and cost. The bill of your provider has the real amount:
+
+- Voice, checks and the connection opened ahead are not included, nor are discounts, surcharges and taxes.
+- A request that was cut off, for example by new words or Stop, can come back without a count. The amount then ends in a plus sign, such as **$0.018+**, and your provider may still bill it.
+- Tokens stand in place of the cost when the price is not known: for local models, other services and models typed by hand.
 
 Tasks and pictures are kept in memory and are gone when you quit. The last 500 tasks and 120 pictures are kept. **Copy Trace** copies one task as text, without pictures. It contains what you said and what was typed, so read it before you share it.
 

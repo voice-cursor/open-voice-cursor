@@ -29,6 +29,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **A voice model of its own.** Speech can go to OpenAI, Google Gemini, Deepgram or ElevenLabs, whichever service runs the model, or stay on the Mac with the speech recognition of macOS 26. [How to choose](docs/setup.md#voice-models)
 - **A setup in three steps** that comes before Home: a model, a voice model, Mac access. The voice step can be skipped. Without anything to hear you, every way into voice is off and says why.
 - **Other model services.** **Settings → Models** connects OpenAI, Anthropic, Google Gemini, OpenRouter, Ollama, LM Studio or any server with a compatible API, and tries a model before it takes over. [How to set one up](docs/setup.md#model-services)
+- **What each task cost.** **Tasks** shows an estimate from list prices for every task and request, or the tokens where the price is not known. [How it is counted](docs/setup.md#tasks)
+- **Claude keeps the session.** Requests to Anthropic carry only what is new instead of the whole session. [How it works](docs/setup.md#claude)
+- **Local models work with less setup.** They are asked for little thinking, a reply that ran out while thinking is asked for once more without it, commands written as tool calls are understood, and requests to this Mac do not go through a system proxy. [How to use one](docs/setup.md#local-models)
 - `Benchmarks`: real desktop tasks with checks, run on Open Voice Cursor, Skydive and other agents.
 - All settings in one file, `~/.config/open-voice-cursor/config.json`, applied as soon as it is saved. New ones are action speed, the service tier, what the shortcut opens, the theme, the shortcut and custom instructions.
 - Local packaging and trial scripts (`Scripts/package.sh`, `Scripts/try.sh`) with automatic local/Apple certificate detection and ad-hoc fallback.

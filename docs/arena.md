@@ -122,7 +122,7 @@ Gaps between hits in milliseconds, in order: 580, 650, 750, 723, 679, 704, 749, 
 
 ## Standard and Quick speed
 
-These runs are from December 16, 2026: Open Voice Cursor build `45728d1`, `gpt-6.1-terra`, `fast` tier confirmed in the log of every run, Arena `8528ce8`, seed `3141`. **Execute speed** was set in the app (now [**Effort**](setup.md#reasoning-effort)). **Standard** sends `low` reasoning effort and is the default. **Quick** sends `none`. The six Speed Grid runs alternated in the order Standard, Quick, Quick, Standard, Standard, Quick. All six hit 10/10 with no misses.
+These runs are from December 16, 2026: Open Voice Cursor build `45728d1`, `gpt-6.1-terra`, `fast` tier confirmed in the log of every run, Arena `8528ce8`, seed `3141`. **Execute speed** was set in the app (now [**Effort**](setup.md#thinking-effort)). **Standard** sends `low` reasoning effort and is the default. **Quick** sends `none`. The six Speed Grid runs alternated in the order Standard, Quick, Quick, Standard, Standard, Quick. All six hit 10/10 with no misses.
 
 | Speed | Speed Grid p50, three runs | Middle p50 | Send to first click, three runs | Popup Trap (1 run) | Moving form (1 run) |
 | --- | --- | ---: | --- | --- | --- |

@@ -84,6 +84,7 @@ flowchart LR
 | What the model is told | `LiveEngine/Model/EngineInstructions.swift`. Measure it with [Benchmarks](../Benchmarks/README.md) |
 | A command the model can send | `LiveExecution/Commands/DesktopStep.swift`, then `LiveEngine/Session/EngineSubmission.swift` and the prompt |
 | A model service | `Providers/Models/ModelService.swift` |
+| A model's price | `Providers/Models/ModelPrice.swift` |
 | A voice service | `Providers/Speech/VoiceService.swift` and `VoiceDialects.swift` |
 | A setting | `OpenVoiceCursorApp/Storage/Preferences.swift` and `Workbench/Settings/Setting.swift` |
 
