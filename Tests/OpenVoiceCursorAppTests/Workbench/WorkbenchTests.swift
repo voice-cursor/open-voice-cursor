@@ -378,6 +378,10 @@ import XCTest
             task.requests = [.init(id: "1", at: 0, message: "Request: \(entry.0)", model: "gpt-6.1-terra", effort: "low", app: entry.2, picture: name,
                                    first: 0.9, commands: [.init(at: 0.9, line: #"["click",620,340]"#, outcome: "sent", receipt: ""),
                                                           .init(at: 1.4, line: #"["type","2026-12-25"]"#, outcome: "sent", receipt: "typed 10 characters")])]
+            task.spent = [TaskSpending(requests: 9, counted: 9, input: 148_210, cached: 121_600, output: 1_904, dollars: 0.0842), nil,
+                          TaskSpending(requests: 3, counted: 2, input: 30_400, output: 620, dollars: 0.0312),
+                          TaskSpending(requests: 2, counted: 2, input: 11_020, output: 310, dollars: nil)][index]
+            task.requests[0].spent = task.spent
             model.history.update(task)
         }
         XCTAssertEqual(model.history.tasks.count, 4)

@@ -41,6 +41,7 @@ struct TaskRecord: Codable, Identifiable, Equatable {
         /// Seconds until the first command arrived.
         var first: Double?
         var commands: [Command] = []
+        var spent: TaskSpending?
     }
 
     var id = UUID().uuidString
@@ -51,6 +52,8 @@ struct TaskRecord: Codable, Identifiable, Equatable {
     var note: String?
     var seconds: Double?
     var requests: [Request] = []
+    /// All of its requests, also those that newer words overtook. Nil for tasks of earlier versions.
+    var spent: TaskSpending?
 
     var app: String { requests.last { !$0.app.isEmpty }?.app ?? "" }
 

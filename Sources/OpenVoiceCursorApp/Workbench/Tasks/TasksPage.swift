@@ -26,6 +26,11 @@ extension TaskRecord.State {
     }
 }
 
+extension TaskRecord {
+    /// What it cost, or the tokens it used where there is no price.
+    var cost: String { spent?.amount(isOver: state != .working) ?? "" }
+}
+
 /// Every task, one line each.
 struct TasksPage: View {
     @ObservedObject var history: TaskHistory
@@ -99,7 +104,7 @@ struct TasksPage: View {
     }
 
     private var head: some View {
-        TaskRow(dot: .clear, cells: ["Task", "Result", "App", "Requests", "Time"], isHead: true).frame(height: 30)
+        TaskRow(dot: .clear, cells: ["Task", "Result", "App", "Requests", "Cost", "Time"], isHead: true).frame(height: 30)
     }
 }
 
@@ -111,7 +116,7 @@ private struct TaskRowButton: View {
     var body: some View {
         Button(action: action) {
             TaskRow(dot: task.state.color,
-                    cells: [task.said, task.state.title, task.app, task.requests.isEmpty ? "" : "\(task.requests.count)",
+                    cells: [task.said, task.state.title, task.app, task.requests.isEmpty ? "" : "\(task.requests.count)", task.cost,
                             task.started.formatted(date: .omitted, time: .shortened)])
                 .frame(height: 38)
                 .background(isHovering ? Bench.hover : .clear)
@@ -134,7 +139,8 @@ private struct TaskRow: View {
             Text(verbatim: cells[1]).frame(width: 90, alignment: .leading)
             Text(verbatim: cells[2]).frame(width: 110, alignment: .leading)
             Text(verbatim: cells[3]).frame(width: 60, alignment: .leading)
-            Text(verbatim: cells[4]).frame(width: 66, alignment: .trailing)
+            Text(verbatim: cells[4]).frame(width: 96, alignment: .leading)
+            Text(verbatim: cells[5]).frame(width: 66, alignment: .trailing)
         }
         .font(isHead ? Bench.small : Bench.body)
         .foregroundStyle(Bench.muted)

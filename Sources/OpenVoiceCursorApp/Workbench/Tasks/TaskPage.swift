@@ -1,5 +1,6 @@
 import AppKit
 import LiveEngine
+import Providers
 import SwiftUI
 
 // MARK: One task
@@ -52,8 +53,9 @@ struct TaskPage: View {
                 Button { place.page = .tasks } label: { Label("Tasks", systemImage: "arrow.left") }.buttonStyle(.plain).foregroundStyle(Bench.muted)
                 Text("/").foregroundStyle(Bench.muted)
                 Text(verbatim: task.said).font(.system(size: 14, weight: .semibold)).lineLimit(1).accessibilityAddTraits(.isHeader)
-                Text(verbatim: [task.state.title, task.seconds.map(Self.seconds), task.started.formatted(date: .omitted, time: .shortened)]
+                Text(verbatim: [task.state.title, task.seconds.map(Self.seconds), task.cost.isEmpty ? nil : task.cost, task.started.formatted(date: .omitted, time: .shortened)]
                     .compactMap { $0 }.joined(separator: " · ")).font(Bench.small).foregroundStyle(Bench.muted).fixedSize()
+                    .help(Self.costNote(task.spent))
                 Spacer(minLength: 0)
                 Button { copy(task) } label: { Label(hasCopied ? "Copied" : "Copy Trace", systemImage: "doc.on.doc") }.buttonStyle(BenchButton())
             }
@@ -78,6 +80,15 @@ struct TaskPage: View {
     private func copy(_ task: TaskRecord) {
         NSPasteboard.general.clearContents()
         hasCopied = NSPasteboard.general.setString(task.trace, forType: .string)
+    }
+
+    /// What the amount leaves out.
+    static func costNote(_ spent: TaskSpending?) -> String {
+        guard let spent, spent.counted > 0 else { return "" }
+        let base = spent.dollars == nil ? "Tokens as the service counted them. The price of this model is not known."
+            : "Estimated from list prices of \(ModelPrice.asOf)."
+        let open = spent.requests - spent.counted
+        return base + " Voice and checks are not included." + (open > 0 ? " Requests cut off without a count: \(open)." : "")
     }
 
     static func seconds(_ value: Double) -> String { String(format: "%.1f s", value) }
@@ -160,6 +171,11 @@ struct TaskPage: View {
         var facts: [(String, String)] = line.map { [("Command", $0.line), ("Sent at", Self.seconds($0.at))] } ?? [("Model", shown.model), ("Thinking effort", shown.effort)]
         if let receipt = line?.receipt, !receipt.isEmpty { facts.append(("Told the model", receipt)) }
         if !shown.app.isEmpty { facts.append(("In front", shown.app)) }
+        if let spent = shown.spent, spent.counted > 0 {
+            facts.append(("Tokens in", TaskSpending.count(spent.input) + (spent.cached > 0 ? ", \(TaskSpending.count(spent.cached)) cached" : "")))
+            facts.append(("Tokens out", TaskSpending.count(spent.output)))
+            if let dollars = spent.dollars { facts.append(("Estimated cost", TaskSpending.money(dollars))) }
+        }
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if let picture = history.picture(of: shown, in: task).flatMap(NSBitmapImageRep.init(data:)) {

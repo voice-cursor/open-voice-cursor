@@ -56,10 +56,11 @@ final class SessionRecorder: @unchecked Sendable {
     }
 
     /// Keeps a file beside the events: a picture the engine sent, as the exact bytes that were uploaded, or the record of a task.
-    func keep(_ data: Data, name: String) {
+    /// The record of a task is written again when the count of its last request comes in.
+    func keep(_ data: Data, name: String, replacing: Bool = false) {
         guard toggle.isOn else { return }
         queue.async { [self] in
-            if let directory = prepare() { Self.create(directory + "/" + name, data) }
+            if let directory = prepare() { Self.create(directory + "/" + name, data, replacing: replacing) }
         }
     }
 
@@ -117,8 +118,8 @@ final class SessionRecorder: @unchecked Sendable {
     }
 
     @discardableResult
-    private static func create(_ path: String, _ data: Data) -> Bool {
-        let descriptor = open(path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0o600)
+    private static func create(_ path: String, _ data: Data, replacing: Bool = false) -> Bool {
+        let descriptor = open(path, O_CREAT | (replacing ? O_TRUNC : O_EXCL) | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { return false }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         return (try? handle.write(contentsOf: data)) != nil

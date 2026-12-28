@@ -1,3 +1,4 @@
+import Providers
 import XCTest
 @testable import OpenVoiceCursorApp
 
@@ -9,7 +10,8 @@ import XCTest
     private func makeLog(recording: Bool = false) -> TaskLog {
         let toggle = RecordingSwitch()
         toggle.isOn = recording
-        return TaskLog(history: history, recording: toggle, clock: { [unowned self] in now }) { [unowned self] in written.append(($1, $0)) }
+        return TaskLog(history: history, recording: toggle, clock: { [unowned self] in now },
+                       price: { usage, model in model == "m" ? Double(usage.input) / 1000 : nil }) { [unowned self] in written.append(($1, $0)) }
     }
 
     private func plan(_ id: String, _ request: String) -> [String: String] {
@@ -87,6 +89,48 @@ import XCTest
         log.begin("Two")
         log.end(.finished)
         XCTAssertEqual(written.count, 1)
+    }
+
+    private func usage(_ id: String, _ input: Int) -> [String: String] { ["id": id, "input": "\(input)", "cached": "5", "written": "0", "output": "2"] }
+
+    func testATaskCostsWhatAllItsRequestsCost() throws {
+        let log = makeLog(recording: true)
+        // Asked while the user still spoke, and overtaken by newer words.
+        log.note("plan", plan("1", "Open"))
+        log.begin("Open Notes")
+        log.note("plan", plan("2", "Open Notes"))
+        XCTAssertEqual(history.tasks[0].cost, "")
+        log.note("usage", usage("1", 10))
+        log.note("do", ["id": "2", "line": "x"])
+        XCTAssertEqual(history.tasks[0].cost, "$0.010", "one is still on its way")
+        log.end(.finished)
+        XCTAssertEqual(history.tasks[0].cost, "$0.010+")
+        log.begin("Next")
+        // The count comes after the last command.
+        log.note("usage", usage("2", 20))
+        log.note("usage", usage("2", 20))
+        let task = try XCTUnwrap(history.tasks.last)
+        XCTAssertEqual([task.cost, history.tasks[0].cost], ["$0.030", ""])
+        XCTAssertEqual(task.spent?.input, 30)
+        XCTAssertEqual(task.requests.first?.spent?.cached, 5)
+        let last = try TaskLog.decoder.decode(TaskRecord.self, from: XCTUnwrap(written.last).data)
+        XCTAssertEqual(last.spent?.counted, 2, "written again with the late count")
+        XCTAssertEqual(Set(written.map(\.name)).count, 1)
+    }
+
+    func testAmounts() {
+        func amount(_ dollars: Double?, counted: Int = 1) -> String {
+            TaskSpending(requests: 2, counted: counted, input: 12_000, output: 345, dollars: dollars).amount()
+        }
+        XCTAssertEqual(amount(nil, counted: 2), "12,345 tokens")
+        XCTAssertEqual(amount(nil), "12,345+ tokens")
+        XCTAssertEqual([0.00001, 0.0042, 0.018, 1.2].map { amount($0, counted: 2) }, ["<$0.0001", "$0.0042", "$0.018", "$1.20"])
+        XCTAssertEqual(amount(0.018, counted: 0), "")
+        let log = makeLog()
+        log.begin("x")
+        log.note("plan", plan("1", "x").merging(["model": "other"]) { $1 })
+        log.note("usage", usage("1", 10))
+        XCTAssertEqual(history.tasks[0].cost, "12 tokens")
     }
 
     func testOnlySoManyTasksAndPicturesAreKept() {

@@ -17,7 +17,7 @@ import XCTest
         let session = EngineSession(config: ProviderConfig(model: "gpt-6.1-terra", apiKey: "test"), settings: EngineSettings(model: "gpt-6.1-terra", effort: "low"))
         let callbacks = LiveCallbacks(onEvent: { news.events.append($0) }, onEnded: { news.ends.append($0) })
         let recorder = EngineRecorder(SessionRecorder(toggle: RecordingSwitch(), model: "gpt-6.1-terra"), toggle: RecordingSwitch(),
-                                      history: history)
+                                      history: history, service: .openAI)
         let run = EngineRun(session: session, recorder: recorder, callbacks: callbacks)
         return (session, run, news)
     }

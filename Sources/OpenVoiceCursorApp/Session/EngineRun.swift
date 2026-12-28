@@ -26,7 +26,7 @@ import Providers
         settings.take(request.preferences)
         settings.languages = SpeechHints.languageNames()
         let recorder = EngineRecorder(SessionRecorder(toggle: recording, model: config.model), toggle: recording,
-                                      history: request.history)
+                                      history: request.history, service: config.service)
         let session = EngineSession(config: config, hearing: request.hearing, settings: settings, trace: recorder)
         let run = EngineRun(session: session, recorder: recorder, callbacks: callbacks)
         do {

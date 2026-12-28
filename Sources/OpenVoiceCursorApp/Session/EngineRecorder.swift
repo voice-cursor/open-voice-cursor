@@ -7,9 +7,10 @@ import Providers
     let log: TaskLog
     private let recorder: SessionRecorder
 
-    init(_ recorder: SessionRecorder, toggle: RecordingSwitch, history: TaskHistory) {
+    init(_ recorder: SessionRecorder, toggle: RecordingSwitch, history: TaskHistory, service: ModelService) {
         self.recorder = recorder
-        log = TaskLog(history: history, recording: toggle) { recorder.keep($0, name: $1) }
+        log = TaskLog(history: history, recording: toggle, price: { ModelPrice.dollars($0, model: $1, service: service) },
+                      write: { recorder.keep($0, name: $1, replacing: true) })
     }
 
     var isOn: Bool { true }
