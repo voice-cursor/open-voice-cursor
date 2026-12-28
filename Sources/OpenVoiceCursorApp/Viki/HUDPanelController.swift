@@ -34,14 +34,12 @@ import SwiftUI
     private var focusing: Task<Void, Never>?
     /// An empty field closes after this long while a task waits for it.
     private let patience: Duration
-    /// The user's click can be reported a moment after the field lost the keyboard to it.
-    private let settle: Duration
 
-    init(model: AppModel, actions: Actions = Actions(), patience: Duration = .seconds(10), settle: Duration = .milliseconds(100),
+    init(model: AppModel, actions: Actions = Actions(), patience: Duration = .seconds(10),
          makePanel: @MainActor (CGRect, NSWindow.StyleMask) -> HUDPanel = {
              HUDPanel(contentRect: $0, styleMask: $1, backing: .buffered, defer: false)
          }) {
-        (self.model, self.actions, self.patience, self.settle) = (model, actions, patience, settle)
+        (self.model, self.actions, self.patience) = (model, actions, patience)
         panel = makePanel(CGRect(x: 0, y: 0, width: 160, height: 100), [.nonactivatingPanel, .borderless])
         super.init()
         panel.isOpaque = false
@@ -219,10 +217,9 @@ import SwiftUI
 
     func windowDidResignKey(_ notification: Notification) {
         guard state.typing else { return }
-        Task { [weak self, settle] in
-            try? await Task.sleep(for: settle)
-            self?.lostKeyboard()
-        }
+        // At once, because each letter typed until the field has the keyboard again goes to another app. But not inside the
+        // change that is being told here.
+        DispatchQueue.main.async { [weak self] in self?.lostKeyboard() }
     }
 
     /// The user went to another window, or something else took the keyboard, such as an app the task had just opened.

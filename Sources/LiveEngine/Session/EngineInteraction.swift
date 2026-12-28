@@ -7,8 +7,16 @@ final class EngineInteraction {
     private var monitors: [Any] = []
     private let began = ContinuousClock.now
     private var policy = DesktopSessionPolicy()
-    /// When the user last clicked, or pressed a key with Command or Control, as one does to go to another window.
-    private(set) var lastPress: ContinuousClock.Instant?
+    /// When the user last pressed Command or Control, or a key with them, as one does to go to another window.
+    private var lastCommand: ContinuousClock.Instant?
+    /// That, or the last click. The system is asked for the click, because a window can lose the keyboard to it before the
+    /// monitor reports it.
+    var lastPress: ContinuousClock.Instant? {
+        let since = [CGEventType.leftMouseDown, .rightMouseDown, .otherMouseDown]
+            .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+        let click = since < 3600 ? ContinuousClock.now - .seconds(since) : nil
+        return [lastCommand, click].compactMap { $0 }.max()
+    }
     var onInput: (DesktopSessionPolicy.Input) -> Void = { _ in }
     /// The user is writing in the app's own field, where Esc closes the field and does not touch the task.
     var isTyping = false
@@ -52,8 +60,9 @@ final class EngineInteraction {
 
     private func receive(_ event: NSEvent) {
         guard !SyntheticEvent.isMarked(event) else { return }
-        let isPress = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
-        if isPress || (event.type == .keyDown && !event.modifierFlags.isDisjoint(with: [.command, .control])) { lastPress = .now }
+        if [.keyDown, .flagsChanged].contains(event.type), !event.modifierFlags.isDisjoint(with: [.command, .control]) {
+            lastCommand = .now
+        }
         switch event.type {
         case .keyDown where event.keyCode == 53:
             // It still reaches the window it was pressed in.

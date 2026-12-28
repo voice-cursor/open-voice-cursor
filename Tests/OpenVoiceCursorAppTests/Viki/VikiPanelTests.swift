@@ -83,7 +83,7 @@ import XCTest
 
     private func makeController(_ model: AppModel) -> HUDPanelController {
         HUDPanelController(model: model, actions: .init(open: { [unowned self] in opens += 1 }), patience: patience,
-                           settle: .milliseconds(1), makePanel: { [unowned self] in
+                           makePanel: { [unowned self] in
             panel = FakePanel(contentRect: $0, styleMask: $1, backing: .buffered, defer: true)
             return panel
         })
