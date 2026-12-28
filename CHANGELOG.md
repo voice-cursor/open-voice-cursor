@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Several commands on one line, as local models sometimes write them, are read in their order instead of being refused.
+- A drag right after another drag, and a key held right after a click, no longer fail because the app's own last click still counted as your hand on the mouse.
 
 ### Documentation
 

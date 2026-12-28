@@ -37,6 +37,8 @@ extension EngineDesktop {
             try await lane.pace()
             try validate(token)
             try await awaitStillPointer(before: step, token: token)
+            await EngineDesktopInput.settleHands()
+            try validate(token)
             let site = try batch.view.dropPoint(last, on: window)
             _ = try batch.view.heldPoint(first, on: window)
             await EngineOwnWindows.settle()
@@ -128,6 +130,10 @@ extension EngineDesktop {
 
     private func beginStreamed(_ step: DesktopStep, batch: inout Batch) async throws -> Bool {
         guard !batch.typing.active else { throw DesktopReply.Failure.invalid }
+        switch step {
+        case .anchor, .button, .hold: await EngineDesktopInput.settleHands()
+        default: break
+        }
         switch step {
         case .anchor(let point), .button(_, let point):
             // The press must land on what the picture shows there, not on an Open Voice Cursor window above it.

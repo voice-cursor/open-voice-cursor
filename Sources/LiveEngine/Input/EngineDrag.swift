@@ -101,6 +101,7 @@ internal final class EngineDrag {
         finished = true
         releaseEvent.location = last
         send(releaseEvent)
+        EngineDesktopInput.noteRelease()
     }
 
     internal func cancel() {
@@ -109,5 +110,6 @@ internal final class EngineDrag {
         // Pair the down with its up where the button is now, as a hand letting go would.
         releaseEvent.location = last
         send(releaseEvent)
+        EngineDesktopInput.noteRelease()
     }
 }
