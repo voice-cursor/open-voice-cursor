@@ -165,9 +165,19 @@ internal struct EngineDesktopInput {
         return events
     }
 
-    /// The system still reports the session's own last click as pressed for some milliseconds after its release.
-    /// A user who really holds a button or key does so for longer than this.
-    private static func settleHands() async {
+    /// When the session itself last let go of a mouse button.
+    private static var released: ContinuousClock.Instant?
+
+    /// The session has let go of a mouse button.
+    internal static func noteRelease() { released = .now }
+
+    /// The system reports the session's own click or drag late: it can show the button as up when the press has only just
+    /// been posted, and as down after the release. Both were over within 15 ms when measured. A user who really holds a
+    /// button or key does so for longer than this waits.
+    internal static func settleHands() async {
+        if let released, released.duration(to: .now) < .milliseconds(20) {
+            try? await Task.sleep(until: released + .milliseconds(20), clock: .continuous)
+        }
         for _ in 0..<10 where !handsOff && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
@@ -196,6 +206,7 @@ internal struct EngineDesktopInput {
         }
         try window.computer.click(at: point, count: gesture == .double ? 2 : 1, right: gesture == .context,
                                   carrying: EngineHeldInput.carried)
+        Self.noteRelease()
         return .posted
     }
 
