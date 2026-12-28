@@ -4,7 +4,7 @@
 
 ## Start here
 
-- [Get started](README.md#get-started)
+- [Quick start](README.md#quick-start)
 - [First task, voice and controls](docs/setup.md#first-task)
 - [Permissions, signing, and troubleshooting](docs/setup.md)
 - [Architecture and where to start](docs/architecture.md)
