@@ -15,7 +15,7 @@ struct HUDView: View {
     private var shown: VikiPanelState? {
         VikiPanelState.make(hud: model.hud, mode: model.mode, starting: model.starting, talking: model.talking,
                             talkPending: model.talkPending, reconnecting: model.reconnecting, voice: model.voiceActivity,
-                            editing: hud.typing, notice: model.notice)
+                            editing: hud.typing, writing: hud.isWriting, notice: model.notice)
     }
 
     private var edge: HorizontalAlignment { hud.side == .left ? .leading : hud.side == .right ? .trailing : .center }

@@ -7,6 +7,8 @@ final class EngineInteraction {
     private var monitors: [Any] = []
     private let began = ContinuousClock.now
     private var policy = DesktopSessionPolicy()
+    /// When the user last clicked, or pressed a key with Command or Control, as one does to go to another window.
+    private(set) var lastPress: ContinuousClock.Instant?
     var onInput: (DesktopSessionPolicy.Input) -> Void = { _ in }
     /// The user is writing in the app's own field, where Esc closes the field and does not touch the task.
     var isTyping = false
@@ -50,6 +52,8 @@ final class EngineInteraction {
 
     private func receive(_ event: NSEvent) {
         guard !SyntheticEvent.isMarked(event) else { return }
+        let isPress = [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type)
+        if isPress || (event.type == .keyDown && !event.modifierFlags.isDisjoint(with: [.command, .control])) { lastPress = .now }
         switch event.type {
         case .keyDown where event.keyCode == 53:
             // It still reaches the window it was pressed in.

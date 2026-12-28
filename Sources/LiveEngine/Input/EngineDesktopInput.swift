@@ -171,8 +171,12 @@ internal struct EngineDesktopInput {
         for _ in 0..<10 where !handsOff && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
+    /// The user writes to the session. Its field is a panel over the app in front, so an input sent now could take the
+    /// keyboard from it, or land in it.
+    internal static var isUserWriting = false
+
     internal static var handsOff: Bool {
-        !Task.isCancelled && NSEvent.pressedMouseButtons == 0 &&
+        !Task.isCancelled && !isUserWriting && NSEvent.pressedMouseButtons == 0 &&
             NSEvent.modifierFlags.subtracting(EngineHeldInput.own)
             .isDisjoint(with: [.command, .control, .option, .shift])
     }

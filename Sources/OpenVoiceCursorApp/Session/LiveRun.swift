@@ -7,8 +7,11 @@ import Providers
 @MainActor protocol LiveRun: AnyObject {
     func submit(_ text: String)
     func stop()
-    /// The user is writing to the session. The task goes on, and what the microphone hears is not taken for a request.
+    /// The user is writing to the session. The task sends no input meanwhile, and what the microphone hears is not taken for a
+    /// request.
     func setTyping(_ typing: Bool)
+    /// When the user last clicked, or pressed a key with Command or Control. Input of the task does not count.
+    var lastUserPress: ContinuousClock.Instant? { get }
     /// Settings that hold from the next request or input on.
     func apply(_ preferences: Preferences)
     /// The display the session works on.

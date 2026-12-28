@@ -140,6 +140,7 @@ import Providers
         live?.setTyping(typing)
     }
     var displayID: CGDirectDisplayID? { live?.displayID }
+    var lastUserPress: ContinuousClock.Instant? { live?.lastUserPress }
 
     /// The key saved after an earlier check, once at launch. A key typed since then wins.
     func loadSavedKey() {
@@ -456,15 +457,18 @@ import Providers
         "Open Voice Cursor needs \(permission.title). Allow it in System Settings > Privacy & Security, then start again."
     }
 
-    func submitTask(_ raw: String) {
+    /// False when nothing could take the words.
+    @discardableResult
+    func submitTask(_ raw: String) -> Bool {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty else { return false }
         guard let live, mode == .live else {
             notice = "Start a session first."
-            return
+            return false
         }
         notice = nil
         live.submit(text)
+        return true
     }
 
     /// Ends the task. The microphone and the session have their own buttons.

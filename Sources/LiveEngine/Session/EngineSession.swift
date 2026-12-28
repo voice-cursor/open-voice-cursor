@@ -25,8 +25,19 @@ public final class EngineSession {
     public var onEvent: (Event) -> Void = { _ in }
     public var settings: EngineSettings { didSet { desktop?.settings = settings } }
     public private(set) var isWorking = false
-    /// The user is writing to the session. What the microphone hears meanwhile is not taken for a request.
-    public var isTyping = false { didSet { interaction.isTyping = isTyping } }
+    /// The user is writing to the session. Nothing is sent to the Mac meanwhile, and what the microphone hears is not taken for
+    /// a request. The task goes on from a new picture afterwards.
+    public var isTyping = false {
+        didSet {
+            guard isTyping != oldValue, !isOver else { return }
+            interaction.isTyping = isTyping
+            EngineDesktopInput.isUserWriting = isTyping
+            EngineTrace.record("field", ["writing": "\(isTyping)"])
+            if isTyping, let desktop, desktop.running { desktop.userStepped() }
+        }
+    }
+    /// When the user last clicked, or pressed a key with Command or Control.
+    public var lastUserPress: ContinuousClock.Instant? { interaction.lastPress }
     /// The user talks to the session, also while a lost microphone is opened again. Answers are only spoken then.
     public var isVoiceOn = false { didSet { desktop?.isVoiceOn = isVoiceOn } }
     /// The display the picture shows.
@@ -112,6 +123,7 @@ public final class EngineSession {
         isOver = true
         isWorking = false
         supervision?.cancel()
+        EngineDesktopInput.isUserWriting = false
         interaction.remove()
         reply.stop()
         for ear in ears.values { ear.stop() }
@@ -128,6 +140,7 @@ public final class EngineSession {
     /// Typed words. During a task they join it as the user's next line, as spoken ones do.
     public func submit(_ text: String) {
         guard let desktop, !text.isEmpty else { return }
+        EngineTrace.record("typed", ["text": text, "running": "\(desktop.running)"])
         if desktop.running {
             desktop.receiveSpeechOnset()
             desktop.recognize(text)

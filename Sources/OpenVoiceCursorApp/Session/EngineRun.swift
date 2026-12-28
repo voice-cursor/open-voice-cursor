@@ -48,6 +48,7 @@ import Providers
 
     func apply(_ preferences: Preferences) { session.settings.take(preferences) }
     func setTyping(_ typing: Bool) { session.isTyping = typing }
+    var lastUserPress: ContinuousClock.Instant? { session.lastUserPress }
     var displayID: CGDirectDisplayID? { session.displayID }
     func submit(_ text: String) { if !closed { session.submit(text) } }
     func stop() { session.stop() }

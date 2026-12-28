@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor final class HUDController: ObservableObject {
     /// The field is open.
     @Published var typing = false
+    /// The field has the keyboard, so the task waits.
+    @Published var isWriting = false
     @Published var text = ""
     @Published var side = HUDLayout.Side.right
 }
@@ -25,12 +27,20 @@ import SwiftUI
     private let panel: HUDPanel
     private let actions: Actions
     private var watches: Set<AnyCancellable> = []
+    private var openedAt = ContinuousClock.now
+    /// How often the field took the keyboard back since it opened, so that it never fights another app for it.
+    private var returns = 0
+    private var idle: Task<Void, Never>?
+    /// An empty field closes after this long while a task waits for it.
+    private let patience: Duration
+    /// The user's click can be reported a moment after the field lost the keyboard to it.
+    private let settle: Duration
 
-    init(model: AppModel, actions: Actions = Actions(),
+    init(model: AppModel, actions: Actions = Actions(), patience: Duration = .seconds(10), settle: Duration = .milliseconds(100),
          makePanel: @MainActor (CGRect, NSWindow.StyleMask) -> HUDPanel = {
              HUDPanel(contentRect: $0, styleMask: $1, backing: .buffered, defer: false)
          }) {
-        (self.model, self.actions) = (model, actions)
+        (self.model, self.actions, self.patience, self.settle) = (model, actions, patience, settle)
         panel = makePanel(CGRect(x: 0, y: 0, width: 160, height: 100), [.nonactivatingPanel, .borderless])
         super.init()
         panel.isOpaque = false
@@ -74,11 +84,13 @@ import SwiftUI
 
     // MARK: Voice and typing
 
-    /// Opens the field. The microphone stays as it is and a running task goes on.
+    /// Opens the field. The microphone stays as it is. A running task sends no input until the field is sent or closed, or the
+    /// user goes to another window.
     func typeTask() {
         guard model.canTakeTask else { return actions.open() }
+        if !state.typing { (openedAt, returns) = (.now, 0) }
         state.typing = true
-        model.setTyping(true)
+        setWriting(true)
         panel.allowsKey = true
         setVisible(true)
         panel.makeKeyAndOrderFront(nil)
@@ -88,15 +100,15 @@ import SwiftUI
     func submit() {
         let text = state.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        state.text = ""
         cancelTyping()
-        model.submitTask(text)
+        // What nothing could take stays in the field.
+        if model.submitTask(text) { state.text = "" }
     }
 
     /// Closes the field and keeps what was typed for the next time it opens.
     func cancelTyping() {
         state.typing = false
-        model.setTyping(false)
+        setWriting(false)
         panel.allowsKey = false
         guard panel.isKeyWindow else { return }
         // Hands the keyboard back to the app the user was in.
@@ -157,10 +169,53 @@ import SwiftUI
         }
     }
 
+    // MARK: Keyboard
+
+    private func setWriting(_ writing: Bool) {
+        state.isWriting = writing
+        model.setTyping(writing)
+        idle?.cancel()
+        idle = writing ? Task { [weak self, patience] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: patience)
+                guard !Task.isCancelled, let self else { return }
+                // A task must not wait for a field that was opened and forgotten.
+                if isEmpty, model.hud.phase == .working { return cancelTyping() }
+            }
+        } : nil
+    }
+
+    /// Nothing is written, also not the letters of a Chinese or Japanese word that is not chosen yet.
+    private var isEmpty: Bool {
+        state.text.isEmpty && (panel.firstResponder as? NSTextView)?.hasMarkedText() != true
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        if state.typing, !state.isWriting { setWriting(true) }
+    }
+
     func windowDidResignKey(_ notification: Notification) {
-        guard state.typing, state.text.isEmpty else { return }
-        state.typing = false
-        model.setTyping(false)
-        panel.allowsKey = false
+        guard state.typing else { return }
+        Task { [weak self, settle] in
+            try? await Task.sleep(for: settle)
+            self?.lostKeyboard()
+        }
+    }
+
+    /// The user went to another window, or something else took the keyboard, such as an app the task had just opened.
+    private func lostKeyboard() {
+        guard state.typing, !panel.isKeyWindow else { return }
+        let left = model.lastUserPress.map { $0 > openedAt && $0.duration(to: .now) < .seconds(1) } ?? false
+        if !left, returns < 3 {
+            returns += 1
+            panel.makeKeyAndOrderFront(nil)
+        } else if isEmpty {
+            state.typing = false
+            setWriting(false)
+            panel.allowsKey = false
+        } else {
+            // The words stay for when the user comes back to the field. Until then the task goes on.
+            setWriting(false)
+        }
     }
 }

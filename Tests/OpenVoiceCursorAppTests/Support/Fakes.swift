@@ -21,6 +21,7 @@ import Providers
     var applied: [Preferences] = []
     func stop() { stops += 1 }
     func setTyping(_ typing: Bool) { self.typing.append(typing) }
+    var lastUserPress: ContinuousClock.Instant?
     func apply(_ preferences: Preferences) { applied.append(preferences) }
     var displayID: CGDirectDisplayID? { nil }
     func continueTask() { continues += 1 }

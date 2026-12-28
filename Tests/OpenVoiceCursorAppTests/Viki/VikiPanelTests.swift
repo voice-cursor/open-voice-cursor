@@ -79,7 +79,8 @@ import XCTest
     }
 
     private func makeController(_ model: AppModel) -> HUDPanelController {
-        HUDPanelController(model: model, actions: .init(open: { [unowned self] in opens += 1 }), makePanel: { [unowned self] in
+        HUDPanelController(model: model, actions: .init(open: { [unowned self] in opens += 1 }), patience: .milliseconds(200),
+                           settle: .milliseconds(1), makePanel: { [unowned self] in
             panel = FakePanel(contentRect: $0, styleMask: $1, backing: .buffered, defer: true)
             return panel
         })
@@ -134,6 +135,70 @@ import XCTest
         XCTAssertEqual(run.voiceStarts, 0)
         viki.typeTask()
         XCTAssertTrue(viki.state.typing)
+    }
+
+    /// As macOS tells it when another window takes the keyboard.
+    private func loseKeyboard(_ viki: HUDPanelController) async throws {
+        panel.hasKeyboard = false
+        viki.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        try await Task.sleep(for: .milliseconds(100))
+    }
+
+    func testAnEmptyFieldStaysWhenTheTaskTakesTheKeyboard() async throws {
+        let (_, viki, run) = await running(FakeBackend(grants: .execute))
+        // The click that opened the field came before it.
+        run.lastUserPress = .now
+        viki.typeTask()
+        try await loseKeyboard(viki)
+        XCTAssertTrue(viki.state.typing && panel.hasKeyboard)
+        XCTAssertEqual(run.typing, [true], "the task waits all the time")
+        viki.state.text = "Name it Beta"
+        try await loseKeyboard(viki)
+        XCTAssertTrue(panel.hasKeyboard, "the next letters belong here too")
+        viki.submit()
+        XCTAssertEqual(run.submits, ["Name it Beta"])
+        XCTAssertEqual(run.typing, [true, false])
+    }
+
+    func testTheFieldDoesNotFightForTheKeyboard() async throws {
+        let (_, viki, _) = await running(FakeBackend(grants: .execute))
+        viki.typeTask()
+        for _ in 1...4 { try await loseKeyboard(viki) }
+        XCTAssertFalse(viki.state.typing || panel.hasKeyboard)
+    }
+
+    func testGoingToAnotherWindowLetsTheTaskGoOn() async throws {
+        let (_, viki, run) = await running(FakeBackend(grants: .execute))
+        viki.typeTask()
+        run.lastUserPress = .now
+        try await loseKeyboard(viki)
+        XCTAssertFalse(viki.state.typing || panel.hasKeyboard, "an empty field closes")
+        XCTAssertEqual(run.typing, [true, false])
+
+        viki.typeTask()
+        viki.state.text = "Name it"
+        run.lastUserPress = .now
+        try await loseKeyboard(viki)
+        XCTAssertTrue(viki.state.typing && !viki.state.isWriting, "the words stay")
+        XCTAssertEqual(run.typing, [true, false, true, false])
+        panel.hasKeyboard = true
+        viki.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+        XCTAssertEqual(run.typing.last, true, "back in the field")
+    }
+
+    func testATaskDoesNotWaitForAForgottenField() async throws {
+        let (model, viki, run) = await running(FakeBackend(grants: .execute))
+        viki.typeTask()
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertTrue(viki.state.typing, "no task waits")
+        model.receive(SessionEvent(.started, run: 1), generation: model.generation)
+        viki.state.text = "Name"
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertTrue(viki.state.typing, "something is written")
+        viki.state.text = ""
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(viki.state.typing)
+        XCTAssertEqual(run.typing, [true, false])
     }
 
     func testClosingTheFieldKeepsTheDraftAndSendsNothing() async {
@@ -229,7 +294,11 @@ import XCTest
         viki.state.typing = true
         viki.state.text = "Now send it to Sam"
         try draw("typing-open")
-        viki.state.typing = false
+        model.receive(SessionEvent(.started, run: 2), generation: model.generation)
+        viki.state.isWriting = true
+        try draw("typing-waits")
+        (viki.state.typing, viki.state.isWriting) = (false, false)
+        model.receive(SessionEvent(.answered, run: 2, note: answer), generation: model.generation)
         model.toggleRecording()
         viki.state.side = .left
         try draw("voice-left", hint: true)
@@ -237,7 +306,7 @@ import XCTest
 }
 
 final class FakePanel: HUDPanel {
-    private(set) var hasKeyboard = false
+    var hasKeyboard = false
     private(set) var shown = false
 
     override var isKeyWindow: Bool { hasKeyboard }

@@ -41,7 +41,7 @@ Drag Viki to move the panel to the left, the middle or the right. Right-click fo
 | --- | --- |
 | Take over | Press **Esc**. The task pauses with what it has done. When you click, scroll or type yourself, the task drops what it had planned and goes on from a new picture; while you move the mouse, its clicks wait. While you type in Viki's field, **Esc** only closes the field. |
 | Go on after taking over | **Continue**, in the menu of Viki or in the menu bar, or say so. Open Voice Cursor looks at the screen as it is now. |
-| Add to or correct a task | Say it, or type it. The task is not stopped. As with any key of yours, it looks at the screen again while you type. |
+| Add to or correct a task | Say it, or type it. The task is not stopped. While Viki's field has the keyboard it sends no clicks or keys, and then goes on from a new picture. An empty field closes after 10 seconds. |
 | Stop a task | The stop button beside Viki, **Stop** in the menu bar, or **Esc** twice. The session stays. |
 | Stop a task by voice or text | Say or type it in your own words. This takes a reply from the model. Use **Esc** or the stop button when it must not depend on that. |
 | End the session | The stop button when no task runs, or **End Session** in the menu bar. |

@@ -35,7 +35,7 @@ struct VikiPanelState: Equatable {
 
     /// Nil while there is nothing to show: no session, and no news of the last one.
     static func make(hud: HUDState, mode: AppModel.Mode, starting: Bool, talking: Bool, talkPending: Bool,
-                     reconnecting: Bool, voice: AppModel.VoiceActivity, editing: Bool, notice: String?) -> VikiPanelState? {
+                     reconnecting: Bool, voice: AppModel.VoiceActivity, editing: Bool, writing: Bool = false, notice: String?) -> VikiPanelState? {
         let isLive = mode == .live
         if !isLive {
             guard hud.phase == .failed else { return nil }
@@ -64,6 +64,6 @@ struct VikiPanelState: Equatable {
         return VikiPanelState(form: form, mood: works ? .thinking : .listening,
                               words: form == .typing ? "Type a request" : reconnecting ? "Reconnecting…" : works ? name : "Listening",
                               isEditing: editing, takesText: true, stop: works ? .task : .session,
-                              task: form == .typing && works ? name : nil, card: card.flatMap { $0.isEmpty ? nil : $0 })
+                              task: form == .typing && works ? (writing ? "Waiting while you type" : name) : nil, card: card.flatMap { $0.isEmpty ? nil : $0 })
     }
 }
