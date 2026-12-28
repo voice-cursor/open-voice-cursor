@@ -12,8 +12,6 @@ public struct DesktopSessionPolicy: Sendable {
     public enum Input: String, Sendable {
         /// Cursor motion while listening.
         case pointer
-        /// Cursor motion while an action can be posted.
-        case movingDuringAction
         /// A physical key, click, drag or scroll.
         case manual
         /// A distinct press of Escape.

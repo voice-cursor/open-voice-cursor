@@ -53,9 +53,6 @@ internal final class EnginePlans {
     /// The number of the round being carried out, for the record of the session.
     internal var current: String { active.map { "\($0.id)" } ?? "" }
 
-    /// The command the model sent after the one being carried out, if it has arrived.
-    internal var upcoming: DesktopStep? { active?.yielded.dropFirst().first }
-
     /// A new task. Nothing asked for earlier words survives.
     internal func begin(_ utterance: DesktopUtterance = .init()) {
         cancel()

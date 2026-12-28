@@ -14,7 +14,7 @@ internal struct DesktopSessionPolicyTests {
     @Test internal func takeoverNeverEndsSharing() {
         var live = DesktopSessionPolicy(.continuous)
         #expect(live.handle(.pointer, at: .zero) == .listen)
-        for input in [DesktopSessionPolicy.Input.movingDuringAction, .manual, .escape, .focusChanged] {
+        for input in [DesktopSessionPolicy.Input.manual, .escape, .focusChanged] {
             #expect(live.handle(input, at: .seconds(5)) == .interrupt)
         }
         #expect(live.handle(.pointer, at: .seconds(6)) == .listen)

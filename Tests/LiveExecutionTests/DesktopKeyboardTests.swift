@@ -34,41 +34,10 @@ internal struct DesktopKeyboardTests {
     @Test internal func oneFocusCanReceiveOrdinaryKeysWithoutRemoteReview() {
         let keys = DesktopKeyboard()
         for chord in ["a", "8", "cmd+a", "delete", "shift+left", "alt+right"] {
-            #expect(keys.canEditLocally(chord))
+            #expect(keys.permission(for: chord) == .edit)
         }
         for chord in ["cmd+return", "return", "cmd+w", "cmd+q", "ctrl+cmd+q", "cmd+v", "ctrl+g"] {
-            #expect(!keys.canEditLocally(chord))
-        }
-        for chord in ["a", "cmd+a", "left", "right", "shift+left"] {
-            #expect(keys.keepsFocus(chord))
-        }
-        for chord in ["tab", "cmd+l", "cmd+t", "return", "cmd+tab"] {
-            #expect(!keys.keepsFocus(chord))
-        }
-    }
-
-    @Test internal func activationRequiresExactReadbackAndTrustedDestination() {
-        let field = DesktopKeyboard()
-        #expect(field.permitsActivation(.location, typed: "https://example.org", current: "https://example.org"))
-        #expect(field.permitsActivation(.search, typed: "编辑 测试", current: "编辑 测试"))
-        #expect(!field.permitsActivation(.other, typed: "hello", current: "hello"))
-        #expect(!field.permitsActivation(.location, typed: "first", current: "second"))
-        #expect(!field.permitsActivation(.search, typed: nil, current: nil))
-        for text in ["", "file:///tmp", "javascript:alert(1)", "mailto:me", "app://action", "data:text/plain,x",
-                     "https://foo@bar.com", "https://user:pw@site.org", " //host", "https://localhost:80"] {
-            #expect(!field.permitsActivation(.location, typed: text, current: text))
-        }
-    }
-}
-
-extension DesktopKeyboardTests {
-    @Test internal func onlyEditorMotionCanLeadTheMatchingStream() {
-        let policy = DesktopKeyboard()
-        for key in ["shift+left", "right", "up", "shift+down", "home", "end"] {
-            #expect(policy.isEditorMotion(key))
-        }
-        for key in ["return", "tab", "cmd+l", "a", "shift+b", "delete", "cmd+v", "ctrl+left", "esc"] {
-            #expect(!policy.isEditorMotion(key))
+            #expect(keys.permission(for: chord) != .edit)
         }
     }
 }

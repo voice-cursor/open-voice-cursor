@@ -38,10 +38,6 @@ internal final class EngineCommandQueue {
         return schedule.bind(task: task, frame: view.picture?.displayTime)
     }
 
-    internal var hasPendingInput: Bool {
-        [.action, .write, .typing].contains { pending[$0]?.isEmpty == false }
-    }
-
     internal func owns(_ ticket: Ticket) -> Bool { schedule.current == ticket }
 
     /// Where the lane stands, for the trace when the loop stops moving.

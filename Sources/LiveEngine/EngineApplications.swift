@@ -31,10 +31,6 @@ internal final class EngineApplications {
         identifier != Bundle.main.bundleIdentifier
     }
 
-    internal static func permitsInput(_ identifier: String) -> Bool {
-        permits(identifier)
-    }
-
     private static func eligible(_ app: InstalledApplication) -> Bool {
         guard permits(app.bundleID),
               let bundle = Bundle(url: app.url),

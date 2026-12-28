@@ -83,7 +83,7 @@ struct EngineServiceLinkTests {
         #expect(plain.size == CGSize(width: 1280, height: 720))
     }
 
-    private static let real = ProcessInfo.processInfo.environment["OVC_LIVE_PICTURE"]
+    private nonisolated static let real = ProcessInfo.processInfo.environment["OVC_LIVE_PICTURE"]
 
     /// A real server with the real instructions and a picture of a screen. It prints the commands and sends no input.
     @Test(.enabled(if: real != nil)) func aRealServer() async throws {

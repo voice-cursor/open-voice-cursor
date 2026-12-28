@@ -72,14 +72,6 @@ public struct DesktopRecovery: Sendable {
         }
     }
 
-    /// A verified foreground or exact local readback advances the recovery boundary.
-    /// A changing screenshot alone cannot establish this.
-    public mutating func confirmedEffect() {
-        guard !unresolved else { return }
-        needsInspection = false
-        awaitingActivation = false
-    }
-
     /// The model has been told that the outcome of the last input is unknown. It is the model's to look.
     public mutating func acknowledge() { unresolved = false }
 

@@ -60,7 +60,6 @@ internal final class EngineDesktop {
     /// Times the model ended this task unfinished and was sent back to try another way.
     internal var pushbacks = 0
     internal var began = ContinuousClock.now
-    internal var onNotice: @MainActor (String) -> Void = { _ in }
     /// The model's own statement of the task, for the bar.
     internal var onTask: @MainActor (String) -> Void = { _ in }
     internal var answer: String?

@@ -199,18 +199,3 @@ extension DesktopReplyTests {
         }
     }
 }
-
-extension DesktopReplyTests {
-    @Test internal func localDisplayDoesNotEscalateOrdinaryPunctuation() {
-        for answer in ["Friday at 14:00", "Status: ready", "Horário: 09:30", "会面时间：10:30"] {
-            #expect(!DesktopReply.requiresDisplayReview(answer))
-        }
-    }
-
-    @Test internal func localAnswersStillProtectPossibleDisclosures() {
-        for answer in ["123456", "12-34-56", "a@example.test", "https://example.test", "/tmp/report",
-                       "x:\u{202e}abc", "abc:def", String(repeating: "a", count: 30)] {
-            #expect(DesktopReply.requiresDisplayReview(answer))
-        }
-    }
-}

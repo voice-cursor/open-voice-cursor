@@ -8,15 +8,7 @@ internal final class EngineEventHistory {
     nonisolated internal struct Snapshot: Encodable, Sendable {
         internal let nowMs: UInt64
         internal let capturedMs: UInt64?
-        internal let audio: Audio?
         internal let commands: [Command]
-    }
-
-    nonisolated internal struct Audio: Encodable, Sendable {
-        internal let burst: UInt64
-        internal let onsetMs: UInt64
-        internal var durationMs: Int
-        internal var pauseMs: UInt64?
     }
 
     nonisolated internal enum State: String, Encodable, Sendable {
@@ -45,9 +37,6 @@ internal final class EngineEventHistory {
         return Double(ratio.numer) / Double(ratio.denom) / 1_000_000
     }()
     private var sequence: UInt64 = 0
-    private var burst: UInt64 = 0
-    private var samplesBytes = 0
-    private var audio: Audio?
     private var events = [Command]()
     private var now: UInt64 { milliseconds(mach_absolute_time()) }
 
@@ -58,25 +47,8 @@ internal final class EngineEventHistory {
     }
 
     internal func snapshot(frame: UInt64?) -> Snapshot {
-        Snapshot(nowMs: now, capturedMs: frame.map(milliseconds), audio: audio, commands: events)
+        Snapshot(nowMs: now, capturedMs: frame.map(milliseconds), commands: events)
     }
-
-    internal func beginAudio(prefixBytes: Int) {
-        burst &+= 1
-        samplesBytes = prefixBytes
-        let offset = UInt64(prefixBytes / 32)
-        let start = now
-        audio = Audio(burst: burst, onsetMs: start > offset ? start - offset : 0, durationMs: Int(offset))
-    }
-
-    internal func appendAudio(_ count: Int) {
-        samplesBytes += count
-        audio?.durationMs = samplesBytes / 32
-    }
-
-    internal func pauseAudio() { audio?.pauseMs = now }
-    internal func resumeAudio() { audio?.pauseMs = nil }
-    internal func endAudio() { audio = nil }
 
     internal struct Source {
         internal let ticket: DesktopSchedule.Ticket
@@ -127,6 +99,5 @@ internal final class EngineEventHistory {
 
     internal func clear() {
         events.removeAll()
-        audio = nil
     }
 }

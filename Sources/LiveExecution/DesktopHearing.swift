@@ -84,10 +84,6 @@ public struct DesktopHearing: Sendable {
         return count == words.count ? slice.trimmingCharacters(in: .newlines) : slice
     }
 
-    /// The longest prefix of the utterance that can no longer grow: all of it once it has ended.
-    /// Where an instruction ends inside a sentence is for the model to read, not for a word list.
-    public var committed: Int { ended ? words.count : 0 }
-
     /// Whether the first `count` words are settled. A word is settled once two decodes agree on it and a
     /// later word follows it, so half a word is never acted on. The last word is settled when the utterance
     /// ends. The later word itself can still change: a recognizer that revises in phrases a second apart
@@ -135,11 +131,4 @@ public struct DesktopHearing: Sendable {
     internal static func isIdeograph(_ word: String) -> Bool {
         word.first.map(isIdeograph) == true
     }
-}
-
-extension DesktopHearing {
-    /// How long silence must last before the utterance is treated as over. A pause the user makes inside
-    /// an instruction is not a mistake to guard against here: speech that resumes before the transcript
-    /// continues the same utterance.
-    public var silenceNeeded: Duration { .milliseconds(450) }
 }

@@ -25,11 +25,6 @@ internal final class EngineLiveSession {
         return receipt
     }
 
-    internal func restartRecognition() {
-        _ = finishSpeech()
-        listening = true
-    }
-
     internal func reset() {
         _ = finishSpeech()
     }

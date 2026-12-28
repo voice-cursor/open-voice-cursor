@@ -210,15 +210,6 @@ internal struct EngineDesktopInput {
     /// The session never operates its own windows.
     internal static func allowed(_ pid: pid_t) -> Bool { pid != getpid() }
 
-    internal static func hitElement(at point: CGPoint, pid: pid_t) -> AXUIElement? {
-        let system = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(system, 0.05)
-        var hit: AXUIElement?
-        var owner: pid_t = 0
-        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit) == .success,
-              let hit, AXUIElementGetPid(hit, &owner) == .success, pid == owner else { return nil }
-        return hit
-    }
 }
 
 extension EngineDesktopInput {

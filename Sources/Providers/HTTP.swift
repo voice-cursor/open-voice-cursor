@@ -132,7 +132,6 @@ final class StreamBox: @unchecked Sendable {
         if let error { continuation.finish(throwing: error) } else { continuation.finish() }
     }
 
-    var isFinished: Bool { lock.lock(); defer { lock.unlock() }; return finished }
 }
 
 /// Runs `work` in a task and exposes it as a `ModelStream`. `cancel()` ends the stream at once with

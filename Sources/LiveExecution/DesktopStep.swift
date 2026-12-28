@@ -130,9 +130,6 @@ public enum DesktopStep: Decodable, Sendable, Equatable {
         return self
     }
 
-    /// The model marked these words as dictation in progress.
-    public var isDictation: Bool { if case .dictate = self { true } else { false } }
-
     /// Non-sensitive operation identifier for receipts.
     public var name: String {
         switch self {

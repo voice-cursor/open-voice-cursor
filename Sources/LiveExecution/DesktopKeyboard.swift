@@ -120,38 +120,4 @@ public struct DesktopKeyboard: Sendable {
         return keys
     }
 
-    /// A text edit may stay local only when the host verifies a writable, non-secure editor.
-    public func canEditLocally(_ chord: String) -> Bool {
-        permission(for: chord) == .edit
-    }
-
-    /// A single cursor or selection movement cannot insert text, delete, submit, or change focus.
-    public func isEditorMotion(_ chord: String) -> Bool {
-        let parts = chord.split(separator: "+", omittingEmptySubsequences: false)
-        guard let key = parts.last, parts.count == 1 || parts.count == 2 && parts.first == "shift" else {
-            return false
-        }
-        return ["left", "right", "up", "down", "home", "end", "page_up", "page_down"].contains(key)
-    }
-
-    /// Only focus-preserving events may share a frame. The host still checks every native target.
-    public func keepsFocus(_ chord: String) -> Bool {
-        if canEditLocally(chord) { return true }
-        return ["left", "right", "up", "down", "home", "end", "page_up", "page_down"].contains(chord)
-    }
-
-    /// Additional exact readback check for a previous address-bar or toolbar search write.
-    public func permitsActivation(_ target: Target, typed: String?, current: String?) -> Bool {
-        guard target != .other, let typed, let current, current.utf8.elementsEqual(typed.utf8),
-              !typed.isEmpty, typed == typed.trimmingCharacters(in: .whitespacesAndNewlines),
-              typed.rangeOfCharacter(from: .controlCharacters) == nil else { return false }
-        guard target == .location else { return true }
-        guard !typed.contains("\\"), !typed.hasPrefix("/"), !typed.hasPrefix("~"),
-              !typed.contains("@") else { return false }
-        if !typed.contains(":") { return true }
-        guard typed.lowercased().hasPrefix("https://"), let parts = URLComponents(string: typed),
-              let host = parts.host, host.contains("."), parts.user == nil, parts.password == nil,
-              parts.port == nil, !host.hasSuffix(".local") else { return false }
-        return true
-    }
 }

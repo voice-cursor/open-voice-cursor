@@ -39,7 +39,6 @@ internal final class EngineHeldInput {
         return flags
     }
     internal private(set) var drag: EngineDrag?
-    internal var onlyModifiers: Bool { drag == nil && pressed.count == modifiers.count }
     internal var keys: [String] { pressed.map(\.name) }
     internal var active: Bool { drag != nil || !pressed.isEmpty }
     internal var modifiers: Set<String> { Set(pressed.map(\.name)).intersection(Self.modifierKeys.keys) }

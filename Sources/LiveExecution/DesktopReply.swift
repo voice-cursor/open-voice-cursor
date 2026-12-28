@@ -45,8 +45,6 @@ public struct DesktopReply: Sendable {
     /// Lines of this reply the host could not read, handed over once.
     public mutating func takeUnread() -> [String] { lines.takeUnread() }
 
-    /// A steer must name the active response on the same connection.
-    public var activeID: String? { completedID == nil ? responseID : nil }
     private var itemID: String?
     private var isReasoning = false
     private var completedItems = Set<String>()
@@ -142,21 +140,5 @@ public struct DesktopReply: Sendable {
         }
         guard let delta = event.delta else { throw Failure.invalid }
         return try lines.read(delta)
-    }
-}
-
-extension DesktopReply {
-    /// A short local answer may contain ordinary punctuation. Writing or submitting text has separate checks.
-    public static func requiresDisplayReview(_ answer: String) -> Bool {
-        if answer.utf8.count > 256 || hasDisclosureShape(answer) { return true }
-        let scheme = #"\b[A-Za-z][A-Za-z0-9+.\-]*:\S"#
-        return answer.range(of: scheme, options: .regularExpression) != nil
-    }
-
-    /// Detect possible identifiers, paths, contact details and direction controls without retaining text.
-    public static func hasDisclosureShape(_ text: String) -> Bool {
-        if text.unicodeScalars.contains(where: { $0.properties.isBidiControl }) { return true }
-        let pattern = #"(?:[0-9][\s.\-]*){4}|[@/\\]|[A-Za-z0-9_+\-]{20,}"#
-        return text.range(of: pattern, options: .regularExpression) != nil
     }
 }
