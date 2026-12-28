@@ -1,6 +1,5 @@
 import Foundation
 import Providers
-import OpenVoiceCursorCore
 
 /// Every setting, as it stands in the settings file. The API key is not one of them: it stays in the Keychain.
 struct Preferences: Codable, Equatable {

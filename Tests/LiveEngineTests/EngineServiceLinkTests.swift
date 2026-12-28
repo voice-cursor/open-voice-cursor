@@ -2,7 +2,6 @@ import AppKit
 import CoreImage
 import Foundation
 import LiveExecution
-import OpenVoiceCursorCore
 import Providers
 import Testing
 @testable import LiveEngine

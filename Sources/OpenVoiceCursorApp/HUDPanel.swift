@@ -1,7 +1,5 @@
 import AppKit
 import Combine
-import LiveBrain
-import OpenVoiceCursorCore
 import SwiftUI
 
 /// Places the panel under the menu bar, at the side the user dragged it to, and never off screen.
@@ -129,7 +127,6 @@ class HUDPanel: NSPanel {
     /// Opens the field. The microphone stays as it is and a running task goes on.
     func typeTask() {
         guard model.canTakeTask else { return actions.open() }
-        if !state.typing { model.primeForTask() }
         state.typing = true
         model.setTyping(true)
         panel.allowsKey = true
@@ -139,11 +136,11 @@ class HUDPanel: NSPanel {
 
     /// Sends what was typed. With the microphone open Viki comes back; without it the pill stays the place to type.
     func submit() {
-        let sentAt = nowMs(), text = state.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = state.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         state.text = ""
         cancelTyping()
-        model.submitTask(text, sentAt: sentAt)
+        model.submitTask(text)
     }
 
     /// Closes the field and keeps what was typed for the next time it opens.

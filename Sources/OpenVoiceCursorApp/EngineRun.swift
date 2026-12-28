@@ -1,16 +1,14 @@
 import AppKit
-import LiveBrain
 import LiveEngine
 import MacDesktop
 import Providers
-import OpenVoiceCursorCore
 
 /// A live session of the app: the engine and the way their news reaches the app.
 @MainActor final class EngineRun: LiveRun {
     private let session: EngineSession
     private let callbacks: LiveCallbacks
     private let recorder: EngineRecorder
-    private var takeover: Takeover?
+    private let monitor = InputMonitor()
     private var hearing: Hearing?
     /// Counts tasks, so the app drops late news of an older one.
     private var run = 0
@@ -23,11 +21,11 @@ import OpenVoiceCursorCore
 
     static func make(_ request: LiveRequest, callbacks: LiveCallbacks) async throws -> EngineRun {
         let config = request.config, recording = request.recording
-        guard (try? config.validate()) != nil else { throw Rejection.unavailable }
+        try config.validate()
         var settings = EngineSettings(model: config.model, effort: config.effort.rawValue)
         settings.take(request.preferences)
         settings.languages = SpeechHints.languageNames()
-        let recorder = EngineRecorder(SessionRecorder(toggle: recording, trace: nil, model: config.model), toggle: recording,
+        let recorder = EngineRecorder(SessionRecorder(toggle: recording, model: config.model), toggle: recording,
                                       history: request.history)
         let session = EngineSession(config: config, hearing: request.hearing, settings: settings, trace: recorder)
         let run = EngineRun(session: session, recorder: recorder, callbacks: callbacks)
@@ -48,12 +46,10 @@ import OpenVoiceCursorCore
 
     // MARK: Tasks
 
-    /// The engine keeps its connection open and opens a lost one again by itself.
-    func openConnection() {}
     func apply(_ preferences: Preferences) { session.settings.take(preferences) }
     func setTyping(_ typing: Bool) { session.isTyping = typing }
     var displayID: CGDirectDisplayID? { session.displayID }
-    func submit(_ text: String, sentAt: Double) { if !closed { session.submit(text) } }
+    func submit(_ text: String) { if !closed { session.submit(text) } }
     func stop() { session.stop() }
     func continueTask() { if !closed { session.resume() } }
 
@@ -62,7 +58,7 @@ import OpenVoiceCursorCore
         case .working(let words):
             run += 1
             recorder.log.begin(words)
-            send(.instruction, note: words)
+            send(.started, note: words)
         case .title(let title): send(.titled, note: title)
         case .finished:
             recorder.log.end(.finished)
@@ -77,17 +73,17 @@ import OpenVoiceCursorCore
         case .paused(let reason, let byUser):
             recorder.log.end(byUser ? .paused : .failed, note: reason)
             // Esc can be followed by Continue; so can a task that lost its connection.
-            if byUser { send(.stopped, reason: .takeoverEscape) } else { send(.failed, note: reason) }
+            send(byUser ? .paused : .failed, note: reason)
         case .stopped:
             recorder.log.end(.stopped)
-            send(.stopped, reason: .cancelled)
+            send(.stopped)
         case .ended(let reason): callbacks.onEnded(reason)
         case .hungUp: callbacks.onEnded(nil)
         }
     }
 
-    private func send(_ kind: LabEvent.Kind, reason: Rejection? = nil, note: String? = nil) {
-        callbacks.onEvent(LabEvent(kind, run: run, reason: reason, note: note))
+    private func send(_ kind: SessionEvent.Kind, note: String? = nil) {
+        callbacks.onEvent(SessionEvent(kind, run: run, note: note))
     }
 
     // MARK: Hands-free
@@ -154,15 +150,9 @@ import OpenVoiceCursorCore
 
     /// Ends the session when macOS no longer lets it see the user's input. The engine handles that input itself.
     private func watchInput() throws {
-        let sink = EventSink()
-        // The monitor tells the engine's events from the user's by this mark.
-        SyntheticEvent.marker = sink.marker
-        let target = Monitor { [weak self] in
-            self?.lost()
+        try monitor.start { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.lost() } }
         }
-        let takeover = Takeover()
-        try takeover.start(target: target, sink: sink)
-        self.takeover = takeover
     }
 
     private func lost() {
@@ -173,27 +163,11 @@ import OpenVoiceCursorCore
     func shutdown() async {
         guard !closed else { return }
         closed = true
-        takeover?.stop()
-        takeover = nil
+        monitor.stop()
         reopening?.cancel()
         handsFree = nil
         session.end()
         await recorder.close()
-    }
-
-    /// Called on the thread of the input monitor, which must not wait.
-    private final class Monitor: TakeoverTarget, @unchecked Sendable {
-        private let onLost: @MainActor () -> Void
-
-        init(onLost: @escaping @MainActor () -> Void) { self.onLost = onLost }
-
-        func talk(_ gesture: TalkGesture) {}
-
-        /// The engine sees Esc for itself.
-        func stop(_ reason: String) {
-            guard reason == Rejection.listeningLost.rawValue else { return }
-            DispatchQueue.main.async { [self] in MainActor.assumeIsolated { onLost() } }
-        }
     }
 }
 

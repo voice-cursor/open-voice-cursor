@@ -63,7 +63,9 @@ import Providers
     @discardableResult
     func useMac(_ language: String) async -> Bool {
         await attempt(VoiceService.mac.id) { [backend] in
-            try await backend.installMacLanguage(language) { part in Task { @MainActor [weak self] in if self?.trying == VoiceService.mac.id { self?.fetched = part } } }
+            try await backend.installMacLanguage(language) { [weak self] part in
+                Task { @MainActor in if self?.trying == VoiceService.mac.id { self?.fetched = part } }
+            }
         } then: { [self] in model.change { $0.voice = VoiceSettings(provider: VoiceService.mac.id, language: language) } }
     }
 

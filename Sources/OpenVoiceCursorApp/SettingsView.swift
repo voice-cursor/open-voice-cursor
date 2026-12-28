@@ -1,6 +1,5 @@
 import AppKit
 import Providers
-import OpenVoiceCursorCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable {

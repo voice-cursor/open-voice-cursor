@@ -1,8 +1,7 @@
 import Foundation
-import OpenVoiceCursorCore
 
-/// OpenAI Responses API with SSE streaming, used by Check Model. Tasks are sent by LiveBrain.
-public struct OpenAIResponsesClient: ModelClient {
+/// OpenAI Responses API with SSE streaming, used by the model check. Live sessions have their own connection, in `LiveEngine`.
+struct OpenAIResponsesClient: ModelClient {
     /// Upper bound on streamed text per reply; anything larger is treated as a protocol error.
     static let maxOutputBytes = 256 * 1024
 
@@ -10,7 +9,7 @@ public struct OpenAIResponsesClient: ModelClient {
     private let apiKey: String
     private let transport: any HTTPTransport
 
-    public init(config: ProviderConfig, transport: (any HTTPTransport)? = nil) throws {
+    init(config: ProviderConfig, transport: (any HTTPTransport)? = nil) throws {
         try config.validate()
         self.config = config
         apiKey = config.apiKey ?? ""
@@ -19,7 +18,7 @@ public struct OpenAIResponsesClient: ModelClient {
 
     private var tierKey: String { TierMemory.key(host: config.destinationHost, model: config.model) }
 
-    public func stream(_ request: TurnRequest) -> ModelStream {
+    func stream(_ request: CheckRequest) -> ModelStream {
         makeModelStream { [self] box in
             let body = try await self.open(request)
             var parser = SSEParser()
@@ -46,8 +45,8 @@ public struct OpenAIResponsesClient: ModelClient {
 
     /// Opens the stream. If the server refuses `service_tier`, sends once more without it and remembers that
     /// for this host and model, so tasks skip it too.
-    private func open(_ request: TurnRequest) async throws -> AsyncThrowingStream<Data, Error> {
-        var payload = try body(request)
+    private func open(_ request: CheckRequest) async throws -> AsyncThrowingStream<Data, Error> {
+        var payload = body(request)
         let (head, stream) = try await transport.open(try urlRequest(payload))
         if head.status == 200 { return stream }
         let data = (try? await collectBody(stream, limit: 65_536)) ?? Data()
@@ -68,20 +67,19 @@ public struct OpenAIResponsesClient: ModelClient {
 
     /// Request shape: stream, no storage, low effort, fast tier,
     /// one screenshot at frame size with `detail: high`.
-    func body(_ request: TurnRequest) throws -> [String: Any] {
-        let image = try ImageEncoder.base64JPEG(request.observation.frame)
+    func body(_ request: CheckRequest) -> [String: Any] {
         var body: [String: Any] = [
             "model": config.model,
             "stream": true,
             "store": false,
             "reasoning": ["effort": ReasoningEffort.standard.rawValue],
             "max_output_tokens": 4000,
-            "instructions": Prompt.system,
+            "instructions": ModelCheck.instructions,
             "input": [[
                 "role": "user",
                 "content": [
-                    ["type": "input_text", "text": Prompt.userText(request)],
-                    ["type": "input_image", "detail": "high", "image_url": "data:image/jpeg;base64," + image],
+                    ["type": "input_text", "text": request.text],
+                    ["type": "input_image", "detail": "high", "image_url": "data:image/jpeg;base64," + request.picture.base64EncodedString()],
                 ],
             ] as [String: Any]],
         ]

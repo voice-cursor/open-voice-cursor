@@ -1,6 +1,5 @@
 import Foundation
 import LiveExecution
-import OpenVoiceCursorCore
 import Providers
 
 /// The way to the model, whichever service runs it. A request goes in, commands come out as they are written.
@@ -89,7 +88,7 @@ internal actor EngineServiceLink: EngineLink {
                 pipe.continuation.yield(.completed(""))
                 pipe.continuation.finish()
             } catch {
-                pipe.continuation.finish(throwing: await self.judge(error))
+                pipe.continuation.finish(throwing: self.judge(error))
             }
         }
         pipe.continuation.onTermination = { _ in

@@ -1,5 +1,4 @@
 import Foundation
-import LiveBrain
 
 /// One task as the workbench shows it: what was said, every request to the model and every command it sent back.
 struct TaskRecord: Codable, Identifiable, Equatable {

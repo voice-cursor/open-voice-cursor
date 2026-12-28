@@ -1,5 +1,4 @@
 import Foundation
-import OpenVoiceCursorCore
 
 /// Every failure a provider can report. Messages are short English sentences that never contain
 /// the API key, the user's text, or raw server error bodies.

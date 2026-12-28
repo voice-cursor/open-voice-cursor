@@ -1,9 +1,7 @@
 import AppKit
-import LiveBrain
 import LiveEngine
 import MacDesktop
 import Providers
-import OpenVoiceCursorCore
 
 /// System permissions Open Voice Cursor can ask for, in the order the checklist shows them.
 enum Permission: String, CaseIterable, Identifiable {
@@ -47,12 +45,9 @@ enum Permission: String, CaseIterable, Identifiable {
     }
 }
 
-/// One live connection: capture, session and the takeover monitor.
+/// One live session: the engine, its microphone and the monitor of the user's input.
 @MainActor protocol LiveRun: AnyObject {
-    /// Makes sure the connection for tasks is there or on its way. Sends nothing.
-    func openConnection()
-    /// `sentAt` is when the user pressed Send, before the keyboard went back to their app.
-    func submit(_ text: String, sentAt: Double)
+    func submit(_ text: String)
     func stop()
     /// The user is writing to the session. The task goes on, and what the microphone hears is not taken for a request.
     func setTyping(_ typing: Bool)
@@ -80,18 +75,15 @@ struct LiveRequest {
 }
 
 struct LiveCallbacks {
-    let onEvent: @Sendable (LabEvent) -> Void
-    let onCaptureStopped: @Sendable () -> Void
+    let onEvent: @Sendable (SessionEvent) -> Void
     let onAudioLevel: @Sendable (Double) -> Void
     /// The session ended by itself, with a reason to show, or without one when the user asked for it.
     let onEnded: @Sendable (String?) -> Void
 
-    init(onEvent: @escaping @Sendable (LabEvent) -> Void,
-         onCaptureStopped: @escaping @Sendable () -> Void,
+    init(onEvent: @escaping @Sendable (SessionEvent) -> Void,
          onAudioLevel: @escaping @Sendable (Double) -> Void = { _ in },
          onEnded: @escaping @Sendable (String?) -> Void = { _ in }) {
-        (self.onEvent, self.onCaptureStopped, self.onAudioLevel) = (onEvent, onCaptureStopped, onAudioLevel)
-        self.onEnded = onEnded
+        (self.onEvent, self.onAudioLevel, self.onEnded) = (onEvent, onAudioLevel, onEnded)
     }
 }
 
@@ -142,17 +134,6 @@ struct LiveCallbacks {
     func shellKey() async -> String?
     func saveKey(_ key: String, for service: ModelService)
     func deleteKey(_ service: ModelService)
-}
-
-/// Every warm-up image the app sends goes through here. Each one costs money, so checking the model, starting a
-/// session and opening the task field in a row send only one. The key is never part of the name.
-enum WarmUp {
-    static let interval: TimeInterval = 20
-
-    static func run(_ config: ProviderConfig, now: TimeInterval = labNow(), send: () -> Void) {
-        guard PrimeThrottle.claim("\(config.destinationHost)|\(config.model)", minInterval: interval, now: now) else { return }
-        send()
-    }
 }
 
 @MainActor final class SystemBackend: Backend {
@@ -236,7 +217,7 @@ enum WarmUp {
     }
 
     func checkVision(_ config: ProviderConfig) async throws -> PictureGrid {
-        try await ProviderFactory.checkVision(config)
+        try await ModelCheck.run(config)
     }
 
     /// Opens the next session's connection ahead of it. Only the app's fixed instructions are sent.

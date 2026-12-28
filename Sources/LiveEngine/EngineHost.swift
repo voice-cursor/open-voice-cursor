@@ -176,13 +176,8 @@ final class EngineProvider {
 }
 
 /// Tells the session's own events from the user's.
-nonisolated public enum SyntheticEvent {
-    private static let state = OSAllocatedUnfairLock(initialState: Int64.random(in: 1...Int64.max))
-    /// Shared with the input monitor of the app, which must not take the session's events for the user's.
-    public static var marker: Int64 {
-        get { state.withLock { $0 } }
-        set { state.withLock { $0 = newValue } }
-    }
+nonisolated enum SyntheticEvent {
+    private static let marker = Int64.random(in: 1...Int64.max)
 
     static func mark(_ event: CGEvent) { event.setIntegerValueField(.eventSourceUserData, value: marker) }
     static func isMarked(_ event: NSEvent) -> Bool {

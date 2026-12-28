@@ -8,11 +8,6 @@ if (( $# )); then
   echo "Usage: Scripts/try.sh" >&2
   exit 2
 fi
-if [[ ! -f Sources/LiveBrain/LiveBrain.swift ]] || grep -q 'OVC_BRAIN' Sources/OpenVoiceCursorApp/*.swift; then
-  echo "This checkout is too old to build the current Open Voice Cursor app. Update it, then run Scripts/try.sh again." >&2
-  exit 1
-fi
-
 require_quit() {
   if pgrep -x OpenVoiceCursorApp >/dev/null; then
     echo "Open Voice Cursor is running. Choose Quit Open Voice Cursor in the menu bar, then run Scripts/try.sh again." >&2

@@ -1,4 +1,3 @@
-import OpenVoiceCursorCore
 
 /// What the panel at the top right shows, decided from the state of the session alone.
 struct VikiPanelState: Equatable {
@@ -47,7 +46,7 @@ struct VikiPanelState: Equatable {
             return VikiPanelState(form: .typing, mood: .resting, words: "Connecting…", isEditing: false, takesText: false,
                                   stop: .session, task: nil, card: nil)
         }
-        let works = [.planning, .checking, .blocked].contains(hud.phase)
+        let works = hud.phase == .working
         let hears = talking || talkPending || reconnecting || voice != .idle
         let form: Form = hears && !editing ? .voice : .typing
         let name = hud.name ?? "Working…"

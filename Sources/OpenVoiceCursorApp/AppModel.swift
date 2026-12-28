@@ -1,7 +1,5 @@
 import AppKit
-import LiveBrain
 import Providers
-import OpenVoiceCursorCore
 
 /// App state. A session starts only on the user's own press, on the voice button, by sending a request or with the shortcut,
 /// and every start or end begins a new generation, so anything from an older one is dropped.
@@ -377,9 +375,6 @@ import OpenVoiceCursorCore
             onEvent: { [weak self] event in
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.receive(event, generation: current) } }
             },
-            onCaptureStopped: { [weak self] in
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.captureStopped(generation: current) } }
-            },
             onAudioLevel: { [weak self] level in
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.receiveAudioLevel(level, generation: current) } }
             },
@@ -457,16 +452,11 @@ import OpenVoiceCursorCore
 
     // MARK: Tasks
 
-    nonisolated static let captureNotice = "Screen capture stopped. Start again to go on."
-
     static func executeNeeds(_ permission: Permission) -> String {
         "Open Voice Cursor needs \(permission.title). Allow it in System Settings > Privacy & Security, then start again."
     }
 
-    /// The user is about to type or say a task.
-    func primeForTask() { live?.openConnection() }
-
-    func submitTask(_ raw: String, sentAt: Double = nowMs()) {
+    func submitTask(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         guard let live, mode == .live else {
@@ -474,7 +464,7 @@ import OpenVoiceCursorCore
             return
         }
         notice = nil
-        live.submit(text, sentAt: sentAt)
+        live.submit(text)
     }
 
     /// Ends the task. The microphone and the session have their own buttons.
@@ -565,7 +555,6 @@ import OpenVoiceCursorCore
             notice = "Microphone access is off. You can still type a task."
             return
         }
-        primeForTask()
         talking = true
         backend.lastWasTyping = false
         do {
@@ -613,11 +602,9 @@ import OpenVoiceCursorCore
 
     // MARK: Callbacks
 
-    func receive(_ event: LabEvent, generation: Int) {
+    func receive(_ event: SessionEvent, generation: Int) {
         guard generation == self.generation else { return }
         hud.apply(event)
-        // Taking over or stopping a task leaves the microphone as it is. Without the monitor no words can act any more.
-        if event.reason == .listeningLost, talking { closeTalk() }
     }
 
     func receiveAudioLevel(_ level: Double, generation: Int) {
@@ -675,15 +662,8 @@ import OpenVoiceCursorCore
         notice = nil
     }
 
-    func captureStopped(generation: Int) {
-        guard generation == self.generation, mode == .live else { return }
-        // The whole session ends, with Talk and whatever still waits to start, so nothing can work on the last picture.
-        endSession()
-        hud.fail(Self.captureNotice)
-        notice = Self.captureNotice
-    }
-
-    /// The session ended by itself: the user asked for it, or the picture, a permission or the account is gone.
+    /// The session ended by itself: the user asked for it, or the picture, a permission or the account is gone. All of it
+    /// ends, with the microphone and whatever still waits to start, so nothing can work on the last picture.
     func ended(_ reason: String?, generation: Int) {
         guard generation == self.generation, mode == .live else { return }
         endSession()
@@ -693,7 +673,6 @@ import OpenVoiceCursorCore
     }
 
     static func describe(_ error: Error) -> String {
-        if let rejection = error as? Rejection { return rejection.userText.trimmingCharacters(in: .punctuationCharacters) }
-        return (error as NSError).localizedDescription.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+         (error as NSError).localizedDescription.trimmingCharacters(in: CharacterSet(charactersIn: "."))
     }
 }

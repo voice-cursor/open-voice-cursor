@@ -3,22 +3,12 @@ import Carbon.HIToolbox
 import Providers
 
 /// What this Mac says about the user's speech: the languages they use and the names of the apps that are open. It goes
-/// to the transcription service when the microphone opens, and is never written to a
-/// file.
+/// to the transcription service when the microphone opens, and is never written to a file.
 enum SpeechHints {
     static let maxLanguages = 5, maxKeywords = 50
     /// In characters. OpenAI documents no size limit for keywords, only that a session update it finds invalid is refused,
     /// which would cost all the hints. These are our own modest bounds: far more than app names need.
     static let maxKeywordLength = 50, maxKeywordsLength = 1000
-
-    /// The languages are read now, as macOS answers about keyboards only on the main thread; the apps with each hold and when
-    /// hands-free is turned on.
-    @MainActor static func options() -> VoiceOptions {
-        var options = VoiceOptions()
-        options.languages = languages(preferred: Locale.preferredLanguages, keyboards: keyboardLanguages())
-        options.keywords = { keywords(openApps()) }
-        return options
-    }
 
     /// For a live session, also as a sentence for the recognizers that read one before the sound.
     @MainActor static func recognizer() -> RecognizerHints {

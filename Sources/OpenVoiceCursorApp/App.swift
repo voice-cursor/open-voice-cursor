@@ -1,6 +1,5 @@
 import AppKit
 import Combine
-import LiveBrain
 import SwiftUI
 
 @main

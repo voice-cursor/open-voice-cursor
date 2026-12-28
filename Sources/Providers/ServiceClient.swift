@@ -1,5 +1,4 @@
 import Foundation
-import OpenVoiceCursorCore
 
 /// One message of a conversation, the same for every service.
 public struct ModelTurn: Sendable, Equatable {
@@ -31,11 +30,8 @@ public struct ServiceClient: ModelClient {
     }
 
     /// The check with the test picture.
-    public func stream(_ request: TurnRequest) -> ModelStream {
-        do {
-            let picture = try ImageEncoder.jpeg(request.observation.frame)
-            return stream(instructions: Prompt.system, turns: [ModelTurn(parts: [.text(Prompt.userText(request)), .picture(picture, isFine: true)])])
-        } catch { return makeModelStream { _ in throw error } }
+    func stream(_ request: CheckRequest) -> ModelStream {
+        stream(instructions: ModelCheck.instructions, turns: [ModelTurn(parts: [.text(request.text), .picture(request.picture, isFine: true)])])
     }
 
     public func stream(instructions: String, turns: [ModelTurn]) -> ModelStream {

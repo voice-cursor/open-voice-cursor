@@ -1,0 +1,440 @@
+import AppKit
+import Providers
+import SwiftUI
+import XCTest
+@testable import OpenVoiceCursorApp
+
+/// The one window and how it makes room for a session. No window here reaches the screen.
+@MainActor final class WorkbenchTests: XCTestCase {
+    private var opened: [FakeWindow] = []
+    private var activations = 0, asides = 0, recordingsRevealed = 0
+    private var isInFront = false
+    private var panel: FakePanel!
+
+    private func makeDelegate(_ model: AppModel) -> AppDelegate {
+        var desk = AppDelegate.Desk()
+        desk.activate = { [unowned self] in activations += 1 }
+        desk.stepAside = { [unowned self] in asides += 1 }
+        desk.isInFront = { [unowned self] in isInFront }
+        desk.openRecordings = { [unowned self] in recordingsRevealed += 1 }
+        desk.makeWindow = { [unowned self] controller in
+            let window = FakeWindow(contentRect: CGRect(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: true)
+            window.contentViewController = controller
+            opened.append(window)
+            return window
+        }
+        let delegate = AppDelegate(model: model, desk: desk)
+        delegate.makeHUD { [unowned self] in
+            panel = FakePanel(contentRect: $0, styleMask: $1, backing: .buffered, defer: true)
+            return panel
+        }
+        return delegate
+    }
+
+    func testTheMenuBarHasTheUsualShortcuts() throws {
+        let app = NSApplication.shared, previous = app.mainMenu
+        defer { app.mainMenu = previous }
+        makeDelegate(AppModel(backend: FakeBackend()))
+            .applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
+        let edit = try XCTUnwrap(app.mainMenu?.item(withTitle: "Edit")?.submenu)
+        let expected: [(key: String, action: Selector)] = [
+            ("x", #selector(NSText.cut(_:))), ("c", #selector(NSText.copy(_:))),
+            ("v", #selector(NSText.paste(_:))), ("a", #selector(NSText.selectAll(_:))),
+        ]
+        for (key, action) in expected {
+            let item = try XCTUnwrap(edit.items.first { $0.keyEquivalent == key }, key)
+            XCTAssertEqual(item.action, action)
+            // A fixed target would bypass the focused field and its password protection.
+            XCTAssertNil(item.target)
+        }
+        XCTAssertNotNil(app.mainMenu?.items.first?.submenu?.items.first { $0.keyEquivalent == "q" })
+    }
+
+    func testVoiceStartsAndTheWorkbenchStepsAside() async {
+        let backend = FakeBackend(grants: .executeAndTalk)
+        let model = await connectedModel(backend), delegate = makeDelegate(model)
+        await delegate.start(.voice)
+        XCTAssertTrue(model.hasLive && model.talking)
+        XCTAssertEqual(asides, 1)
+        XCTAssertFalse(delegate.hud?.state.typing == true)
+        XCTAssertTrue(opened.isEmpty)
+    }
+
+    func testATypedRequestStartsTypingAndIsSentOnce() async {
+        let backend = FakeBackend(grants: .executeAndTalk)
+        let model = await connectedModel(backend), delegate = makeDelegate(model)
+        delegate.place.draft = "Open Notes"
+        await delegate.start(.typing, words: "Open Notes")
+        XCTAssertEqual(backend.runs[0].submits, ["Open Notes"])
+        XCTAssertFalse(model.talking)
+        XCTAssertEqual(delegate.place.draft, "")
+        XCTAssertFalse(backend.permissionCalls.contains { $0.0 == .microphone && $0.1 }, "typing never asks for the microphone")
+
+        // While it runs, more words join the same session.
+        await delegate.start(.typing, words: "And close it")
+        XCTAssertEqual(backend.liveRequests.count, 1)
+        XCTAssertEqual(backend.runs[0].submits, ["Open Notes", "And close it"])
+    }
+
+    func testTheRequestWaitsUntilTheOtherAppIsInFront() async {
+        let backend = FakeBackend(grants: .execute)
+        let model = await connectedModel(backend), delegate = makeDelegate(model)
+        isInFront = true
+        let start = Task { await delegate.start(.typing, words: "Open Notes") }
+        while asides == 0 { await Task.yield() }
+        try? await Task.sleep(for: .milliseconds(60))
+        XCTAssertEqual(backend.runs[0].submits, [])
+        isInFront = false
+        await start.value
+        XCTAssertEqual(backend.runs[0].submits, ["Open Notes"])
+    }
+
+    func testStartingWithoutWordsOpensTheField() async {
+        let model = await connectedModel(FakeBackend(grants: .execute)), delegate = makeDelegate(model)
+        await delegate.start(.typing)
+        XCTAssertTrue(delegate.hud?.state.typing == true && panel.hasKeyboard)
+    }
+
+    func testNothingStartsBeforeTheSetupIsDone() async {
+        let backend = FakeBackend()
+        let model = AppModel(backend: backend), delegate = makeDelegate(model)
+        delegate.place.draft = "Open Notes"
+        delegate.place.page = .settings
+        await delegate.start(.voice)
+        XCTAssertEqual(model.setupNeeded, .model)
+        XCTAssertEqual(delegate.place.page, .home)
+        XCTAssertEqual(opened.count, 1)
+
+        model.draft.key = "test-key"
+        await delegate.start(.typing, words: "Open Notes")
+        XCTAssertEqual(model.setupNeeded, .access)
+        XCTAssertFalse(backend.permissionCalls.contains { $0.1 }, "macOS asks only when the user presses Allow")
+        XCTAssertEqual([asides, backend.liveRequests.count, backend.visionCalls], [0, 0, 0])
+        XCTAssertEqual(delegate.place.draft, "Open Notes")
+
+        backend.grants = .execute
+        await delegate.start(.typing, words: "Open Notes")
+        XCTAssertNil(model.setupNeeded, "the microphone is not needed for typing")
+        XCTAssertEqual(backend.visionCalls, 1, "a new key is checked by the start itself")
+        XCTAssertEqual(backend.runs[0].submits, ["Open Notes"])
+    }
+
+    func testAModelThatFailedOrWasNeverCheckedOnThisMacKeepsTheSetupOpen() async {
+        let backend = FakeBackend(grants: .execute), model = AppModel(backend: backend)
+        await model.refreshPermissions()
+        backend.visionError = ProviderError.unauthorized
+        model.draft.key = "old-key"
+        await model.verifyModel()
+        XCTAssertEqual(model.setupNeeded, .model)
+
+        model.draft = ProviderDraft(service: .ollama, model: "qwen3-vl:8b", effort: nil)
+        XCTAssertEqual(model.setupNeeded, .model, "a server without a key is not enough")
+        backend.visionError = nil
+        await model.verifyModel()
+        XCTAssertNil(model.setupNeeded)
+    }
+
+    func testAPermissionNobodyLookedAtIsNotMissing() async {
+        let model = await connectedModel(FakeBackend())
+        XCTAssertNil(model.setupNeeded, "nothing jumps into view right after launch")
+        await model.refreshPermissions()
+        XCTAssertEqual(model.setupNeeded, .access)
+    }
+
+    func testTheVoiceStepComesBeforeAccessAndEveryAnswerCounts() async {
+        let backend = FakeBackend(), model = await connectedModel(backend)
+        await model.refreshPermissions()
+        model.change { $0.voice = nil }
+        XCTAssertEqual(model.setupNeeded, .voice)
+        XCTAssertFalse(model.canSpeak)
+        model.voices.turnOff()
+        XCTAssertEqual(model.setupNeeded, .access, "typing only is an answer too")
+        XCTAssertFalse(model.canSpeak)
+        XCTAssertEqual(model.preferredInput, .typing)
+        let chosen = await model.voices.use(.openAI)
+        XCTAssertTrue(chosen)
+        XCTAssertTrue(model.canSpeak)
+        XCTAssertEqual(backend.checkedVoices.map(\.key), ["test-key"], "the key of the model is used again")
+    }
+
+    func testWithoutAVoiceModelNoWayIntoVoiceOpens() async {
+        let backend = FakeBackend(grants: .executeAndTalk), model = await connectedModel(backend), delegate = makeDelegate(model)
+        await model.refreshPermissions()
+        model.voices.turnOff()
+        await delegate.start(.voice)
+        XCTAssertFalse(model.talking)
+        XCTAssertEqual(model.missing, .voice)
+        XCTAssertEqual(backend.liveRequests.count, 0)
+        await delegate.start(.typing)
+        await model.toggleTalk()
+        XCTAssertFalse(model.talking)
+        XCTAssertNil(backend.liveRequests.first?.hearing)
+        XCTAssertEqual(backend.runs.first?.heard, [])
+    }
+
+    func testTheSetupStaysUntilItsLastButtonIsPressed() async throws {
+        let backend = FakeBackend(), place = BenchPlace()
+        let model = await connectedModel(backend)
+        await model.refreshPermissions()
+        try render(Workbench(model: model, place: place), size: size, name: "setup-stays")
+        backend.grants = .execute
+        await model.refreshPermissions()
+        XCTAssertNil(model.setupNeeded)
+        let host = NSHostingView(rootView: Workbench(model: model, place: place))
+        place.setup = .access
+        host.frame = CGRect(origin: .zero, size: size)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(place.setup, .access, "it does not vanish under the user's hand")
+        place.page = .settings
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertNil(place.setup)
+    }
+
+    func testDrawsTheSetup() async throws {
+        let backend = FakeBackend(), place = BenchPlace()
+        let model = AppModel(backend: backend)
+        backend.shell = "sk-test"
+        backend.lists = ["ollama": ["qwen3-vl:8b", "qwen3-vl:4b"]]
+        await model.refreshPermissions()
+        await model.lookForKey()
+        await model.board.lookForServers()
+        try draw(model, place, "setup-pick")
+        func step(_ stage: ModelStep.Stage, _ name: String) throws {
+            for dark in [false, true] {
+                try render(SetupView(model: model, place: place, step: .model, stage: stage).font(Bench.body).foregroundStyle(Bench.text),
+                           size: CGSize(width: 860, height: 560), dark: dark, name: "bench-setup-\(name)-\(dark ? "dark" : "light")")
+            }
+        }
+        try step(.service("openai"), "openai")
+        try step(.service("anthropic"), "anthropic")
+        try step(.service("ollama"), "ollama")
+        try step(.service("lmstudio"), "lmstudio")
+        try step(.service(ModelsPage.adding), "server")
+        backend.visionError = ProviderError.unauthorized
+        model.draft.key = "test-key"
+        await model.verifyModel()
+        try step(.chosen, "failed")
+        backend.visionError = nil
+        await model.verifyModel()
+        try step(.chosen, "ready")
+        func voice(_ stage: VoiceStep.Stage?, _ name: String) throws {
+            for dark in [false, true] {
+                try render(SetupView(model: model, place: place, step: .voice, voiceStage: stage).font(Bench.body).foregroundStyle(Bench.text),
+                           size: CGSize(width: 860, height: 560), dark: dark, name: "bench-voice-\(name)-\(dark ? "dark" : "light")")
+            }
+        }
+        model.change { $0.voice = nil }
+        try voice(.pick, "pick")
+        try voice(.service("deepgram"), "deepgram")
+        try voice(.skipped, "skipped-typing")
+        backend.macHears = true
+        await model.voices.look()
+        try voice(.skipped, "skipped-mac")
+        backend.macHears = false
+        model.voices.turnOff()
+        try voice(nil, "off")
+        place.page = .home
+        place.setup = nil
+        backend.grants = .execute
+        await model.refreshPermissions()
+        try draw(model, place, "home-no-voice")
+        backend.grants = [:]
+        await model.refreshPermissions()
+        await model.voices.use(.openAI)
+        try voice(nil, "ready")
+        place.setup = nil
+        try draw(model, place, "setup-access")
+        backend.grants = .execute
+        await model.refreshPermissions()
+        place.setup = .access
+        try draw(model, place, "setup-allowed")
+        XCTAssertFalse(backend.permissionCalls.contains { $0.1 }, "drawing asks for nothing")
+    }
+
+    func testWithoutTheMicrophoneTheSessionOpensForTyping() async {
+        let model = await connectedModel(FakeBackend(grants: .execute)), delegate = makeDelegate(model)
+        await delegate.start(.voice)
+        XCTAssertTrue(model.hasLive)
+        XCTAssertFalse(model.talking)
+        XCTAssertEqual(model.notice, "Microphone access is off. You can still type a request.")
+    }
+
+    func testTheShortcutOpensWhatTheUserChose() async {
+        let backend = FakeBackend(grants: .executeAndTalk), model = await connectedModel(backend)
+        XCTAssertEqual(model.preferredInput, .voice)
+        await model.open(.typing)
+        XCTAssertEqual(model.preferredInput, .typing, "as the last session was")
+        await model.toggleTalk()
+        XCTAssertEqual(model.preferredInput, .voice)
+        model.change { $0.startIn = .typing }
+        XCTAssertEqual(model.preferredInput, .typing)
+    }
+
+    func testReopeningRestoresTheSameWindow() {
+        let delegate = makeDelegate(AppModel(backend: FakeBackend()))
+        delegate.showWorkbench()
+        opened[0].minimized = true
+        XCTAssertFalse(delegate.applicationShouldHandleReopen(NSApplication.shared, hasVisibleWindows: true))
+        XCTAssertEqual(opened.count, 1)
+        XCTAssertFalse(opened[0].minimized)
+        XCTAssertEqual([opened[0].fronted, activations], [2, 2])
+        delegate.showSettings(.models)
+        XCTAssertEqual(opened.count, 1)
+        XCTAssertEqual(delegate.place.page, .settings)
+    }
+
+    func testComingBackLooksAtPermissionsWithoutAsking() async {
+        let backend = FakeBackend(), model = AppModel(backend: backend), delegate = makeDelegate(model)
+        delegate.showWorkbench()
+        await drainMain()
+        backend.grants[.accessibility] = true
+        delegate.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: opened[0]))
+        while model.permissions[.accessibility] != true { await Task.yield() }
+        XCTAssertFalse(backend.permissionCalls.contains { $0.1 })
+        XCTAssertEqual(opened[0].fronted, 1)
+    }
+
+    func testTheMenuFollowsTheSession() async throws {
+        let model = await connectedModel(FakeBackend(grants: .executeAndTalk)), delegate = makeDelegate(model)
+        let menu = delegate.makeMenu()
+        delegate.menuNeedsUpdate(menu)
+        XCTAssertNotNil(menu.item(withTitle: "Start with Voice"))
+        XCTAssertEqual(menu.item(withTitle: "End Session")?.isEnabled, false)
+        await model.open(.voice)
+        delegate.menuNeedsUpdate(menu)
+        XCTAssertNotNil(menu.item(withTitle: "Turn the Microphone Off"))
+        XCTAssertEqual(menu.item(withTitle: "End Session")?.isEnabled, true)
+        let history = try XCTUnwrap(menu.item(withTitle: "Task History…"))
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(history.action), to: history.target, from: history))
+        XCTAssertEqual(delegate.place.page, .tasks)
+    }
+
+    func testTheMenuBarIconIsVikiAsATemplate() {
+        let image = VikiCloudView.menuBarImage()
+        XCTAssertTrue(image.isTemplate)
+        XCTAssertEqual(image.size, NSSize(width: 18, height: 18))
+    }
+
+    func testTheRecordingsFolderIsPrivate() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("reveal-\(UUID().uuidString)/recordings").path
+        defer { try? FileManager.default.removeItem(atPath: (folder as NSString).deletingLastPathComponent) }
+        var url: URL?
+        AppDelegate.revealRecordings(at: folder) { url = $0 }
+        XCTAssertEqual(url?.path, folder)
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: folder)[.posixPermissions] as? Int, 0o700)
+    }
+
+    // MARK: Pictures
+
+    private let size = CGSize(width: 1180, height: 760)
+
+    private func draw(_ model: AppModel, _ place: BenchPlace, _ name: String) throws {
+        for dark in [false, true] {
+            try render(Workbench(model: model, place: place), size: size, dark: dark, name: "bench-\(name)-\(dark ? "dark" : "light")")
+        }
+    }
+
+    func testDrawsHome() async throws {
+        let backend = FakeBackend(), place = BenchPlace()
+        let model = AppModel(backend: backend)
+        await model.refreshPermissions()
+        try draw(model, place, "home-first")
+        XCTAssertFalse(backend.permissionCalls.contains { $0.1 }, "drawing asks for nothing")
+        XCTAssertEqual(backend.visionCalls, 0)
+        backend.shell = "sk-test"
+        await model.lookForKey()
+        try draw(model, place, "home-found")
+        place.show(.models)
+        try draw(model, place, "settings-found")
+        place.page = .tools
+        let picture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Support/Assets/\(Tool.chrome.picture).png").standardizedFileURL
+        try XCTUnwrap(NSImage(contentsOf: picture), "the app carries the picture").setName(Tool.chrome.picture)
+        try draw(model, place, "tools")
+        place.page = .tool(Tool.chrome.id)
+        XCTAssertEqual(place.title, "Tools")
+        XCTAssertNil(Tool.chrome.store, "nothing to install before the app can use it")
+        try draw(model, place, "tool")
+        place.page = .home
+        backend.grants = .executeAndTalk
+        model.draft.key = "test-key"
+        await model.refreshPermissions()
+        try draw(model, place, "home")
+        await model.open(.voice)
+        place.draft = "Rename the screenshots by date"
+        try draw(model, place, "home-running")
+    }
+
+    func testDrawsTasks() async throws {
+        let model = await connectedModel(FakeBackend(grants: .execute)), place = BenchPlace()
+        place.page = .tasks
+        try draw(model, place, "tasks-empty")
+        let said = [("Rename the screenshots on the Desktop by date", TaskRecord.State.finished, "Finder"), ("Summarize this page", .asked, "Safari"),
+                    ("Reply to Sam that Friday works", .stopped, "Mail"), ("Export the slides as PDF", .failed, "Keynote")]
+        for (index, entry) in said.enumerated() {
+            var task = TaskRecord(started: Date().addingTimeInterval(-Double(index) * 40_000), said: entry.0, state: entry.1, seconds: 8.4)
+            let name = model.history.sample(app: entry.2)
+            task.requests = [.init(id: "1", at: 0, message: "Request: \(entry.0)", model: "gpt-6.1-terra", effort: "low", app: entry.2, picture: name,
+                                   first: 0.9, commands: [.init(at: 0.9, line: #"["click",620,340]"#, outcome: "sent", receipt: ""),
+                                                          .init(at: 1.4, line: #"["type","2026-12-25"]"#, outcome: "sent", receipt: "typed 10 characters")])]
+            model.history.update(task)
+        }
+        XCTAssertEqual(model.history.tasks.count, 4)
+        try draw(model, place, "tasks")
+        let first = try XCTUnwrap(model.history.tasks.first { $0.app == "Finder" })
+        place.page = .task(first.id)
+        try draw(model, place, "task-commands")
+        place.tab = .prompts
+        try draw(model, place, "task-prompts")
+    }
+
+    func testDrawsSettings() async throws {
+        let backend = FakeBackend(grants: .execute)
+        let model = await connectedModel(backend), place = BenchPlace()
+        await model.refreshPermissions()
+        for page in SettingsPage.allCases {
+            place.show(page)
+            try draw(model, place, "settings-\(page.rawValue.prefix(5).lowercased())")
+        }
+        backend.lists = ["ollama": ["qwen3-vl:8b", "qwen3-vl:4b"]]
+        backend.saveKey("k", for: .anthropic)
+        model.board.refresh()
+        await model.board.lookForServers()
+        await model.board.listAll()
+        backend.visionError = ProviderError.visionCheckFailed("the click missed the marker")
+        await model.board.use(.init(service: .ollama, model: .init(id: "qwen3-vl:4b")))
+        place.show(.models)
+        for (name, opened, choosing) in [("choose", nil, true), ("claude", "anthropic", false), ("gemini", "gemini", false), ("ollama", "ollama", false),
+                                         ("studio", "lmstudio", false), ("add", ModelsPage.adding, false)] as [(String, String?, Bool)] {
+            try render(SettingsView(model: model, place: place, opened: opened, choosing: choosing).font(Bench.body).foregroundStyle(Bench.text)
+                .background(Bench.background), size: CGSize(width: 1000, height: 1150), dark: true, name: "bench-models-\(name)")
+        }
+        for dark in [false, true] {
+            try render(SettingsView(model: model, place: place, editsFile: true).background(Bench.background), size: size, dark: dark,
+                       name: "bench-settings-json-\(dark)")
+            try render(SettingsView(model: model, place: place, search: "key").background(Bench.background), size: size, dark: dark,
+                       name: "bench-settings-search-\(dark)")
+        }
+    }
+}
+
+private extension TaskHistory {
+    /// A plain picture of the size the engine sends.
+    func sample(app: String) -> String {
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1280, pixelsHigh: 800, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                                      isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        keep(bitmap.representation(using: .jpeg, properties: [:])!, name: app + ".jpg")
+        return app + ".jpg"
+    }
+}
+
+/// Records what would happen on screen without ordering anything in.
+private final class FakeWindow: NSWindow {
+    var fronted = 0
+    var minimized = false
+
+    override var isMiniaturized: Bool { minimized }
+    override func deminiaturize(_ sender: Any?) { minimized = false }
+    override func makeKeyAndOrderFront(_ sender: Any?) { fronted += 1 }
+}
