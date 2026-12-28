@@ -111,6 +111,8 @@ OpenAI keeps the session on one open connection, and Anthropic keeps it for a fe
 
 Each request carries only what is new: the session stays with Anthropic as a [message thread](https://platform.claude.com/docs/en/build-with-claude/message-threads), a beta feature. If a thread is lost or refused, Open Voice Cursor sends the whole session again and goes on.
 
+Version 0.2.0 was tried with typed requests. Claude Opus 5.6 added a calendar event and changed it mid-task, wrote and saved a letter, and looked things up on the web. Sonnet 5.6 used Calculator, and Haiku 5.5 made a folder and moved a file into it. Each was one run, not a benchmark.
+
 ### Local models
 
 1. Start **Ollama** or **LM Studio** with a model that can see pictures. It appears under **Settings → Models** by itself.
@@ -121,6 +123,18 @@ Each request carries only what is new: the session stays with Anthropic as a [me
 - **Local models need room.** On a Mac with 24 GB of memory Ollama gave a model 4,096 tokens, which is too little here. Start it with `OLLAMA_CONTEXT_LENGTH=16384` or more.
 - **Thinking counts as part of the reply,** which may have 4,096 tokens. Open Voice Cursor asks for little thinking. A reply that ends before the first command is asked for once more without thinking. If that fails too, limit thinking in the server or load a model that thinks less.
 - **Requests to this Mac do not go through a system proxy.**
+
+#### Which local model
+
+These ran in Ollama 0.40.26 on a Mac mini (M5 Pro, 24 GB of memory) in December 2026. If you want to try one, take `qwen3-vl:8b-instruct`:
+
+| Model | Test picture |
+| --- | --- |
+| `qwen3-vl:8b-instruct` | Passes, about 3 seconds a reply |
+| `qwen3-vl:8b`, `qwen3-vl:4b` | Miss. These thinking variants also took 34 to 63 seconds |
+| `qwen3.5:latest`, `qwen3.5:9b-q4_K_M` | Miss most of the time |
+
+Passing is not the same as finishing a task. With version 0.2.0 `qwen3-vl:8b-instruct` opened an app when asked. It did not finish a sum in Calculator, a new reminder, opening a website or typing into a document: it took 7 to 23 seconds a step and often repeated the same click. For anything beyond one simple step, use a cloud model.
 
 ## Voice models
 
