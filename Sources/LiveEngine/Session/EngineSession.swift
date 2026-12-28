@@ -34,7 +34,7 @@ public final class EngineSession {
     /// The model has put words on the screen, so its answer need not be shown twice.
     public var hasWordsOnScreen: Bool { desktop?.annotations.showsCard == true }
     /// What the model is told with every request.
-    public static var instructions: String { EngineDesktopRequest.actionInstructions }
+    public static var instructions: String { EngineInstructions.text }
 
     private let config: ProviderConfig
     private let hasVoice: Bool

@@ -6,7 +6,7 @@ import LiveExecution
 final class EngineInteraction {
     private var monitors: [Any] = []
     private let began = ContinuousClock.now
-    private var policy = DesktopSessionPolicy(.continuous)
+    private var policy = DesktopSessionPolicy()
     var onInput: (DesktopSessionPolicy.Input) -> Void = { _ in }
     /// The user is writing in the app's own field, where Esc closes the field and does not touch the task.
     var isTyping = false

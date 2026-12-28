@@ -119,18 +119,6 @@ extension EngineDesktop {
         live.latest = nil
     }
 
-    // The isolated recording harness can join a running turn without submitting it twice.
-    internal func run(_ instruction: String) async throws {
-        if live.listening {
-            recognize(instruction)
-            // A task the words queued behind another starts when that one ends.
-            while let work = execution { try await work.value }
-            return
-        }
-        if settledWords?.utf8.elementsEqual(instruction.utf8) == true { return }
-        try await submit(instruction).value
-    }
-
     internal func recordEarlyInput(_ step: DesktopStep) {
         live.metrics.record(.post)
         let trace = "\(step.name) listening=\(!plans.hearing.ended)"

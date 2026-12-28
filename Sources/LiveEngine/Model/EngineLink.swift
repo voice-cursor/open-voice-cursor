@@ -63,7 +63,7 @@ internal actor EngineServiceLink: EngineLink {
     internal func request(_ body: EngineDesktopRequest) async throws -> EngineDesktopSocket.Responses {
         try Task.checkCancellation()
         guard isOpen else { throw URLError(.networkConnectionLost) }
-        let reply = client.stream(instructions: EngineDesktopRequest.actionInstructions, turns: body.turns(earlierPictures: pictures))
+        let reply = client.stream(instructions: EngineInstructions.text, turns: body.turns(earlierPictures: pictures))
         let pipe = EngineDesktopSocket.Responses.makeStream()
         let onUnread = onUnread
         let reading = Task {

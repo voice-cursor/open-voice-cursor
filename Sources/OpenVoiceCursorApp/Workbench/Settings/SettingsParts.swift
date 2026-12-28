@@ -118,3 +118,6 @@ struct ProblemText: View {
     let words: String
     var body: some View { Text(words).foregroundStyle(Bench.bad).fixedSize(horizontal: false, vertical: true) }
 }
+
+/// The example shown in an empty field.
+func mutedText(_ words: String) -> Text { Text(verbatim: words).foregroundStyle(Bench.muted) }

@@ -60,7 +60,7 @@ import XCTest
         while !backend.isHoldingLive { await Task.yield() }
         model.draft.key = "other-key"
         backend.releaseLive()
-        await start.value
+        _ = await start.value
         assertEnded(model)
         XCTAssertEqual(backend.runs[0].shutdowns, 1)
     }
@@ -144,7 +144,7 @@ import XCTest
         XCTAssertFalse(model.canChangeEffort)
         model.draft.effort = .noReasoning
         backend.releaseLive()
-        await start.value
+        _ = await start.value
         assertEnded(model)
         XCTAssertEqual(backend.runs[0].shutdowns, 1)
         XCTAssertEqual(model.vision, .passed)
@@ -276,7 +276,7 @@ import XCTest
                 while !backend.isHoldingPermission { await Task.yield() }
                 change(model)
                 backend.releasePermission()
-                await start.value
+                _ = await start.value
                 assertEnded(model)
                 XCTAssertTrue(backend.liveRequests.isEmpty, "\(permission) \(name)")
             }
@@ -291,7 +291,7 @@ import XCTest
         while !backend.isHoldingPermission { await Task.yield() }
         model.endSession()
         backend.releasePermission()
-        await start.value
+        _ = await start.value
         assertEnded(model)
         XCTAssertTrue(backend.liveRequests.isEmpty)
     }

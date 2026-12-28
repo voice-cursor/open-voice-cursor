@@ -34,7 +34,7 @@ import XCTest
 
         model.endSession()
         backend.releaseLive()
-        await starting.value
+        _ = await starting.value
 
         XCTAssertEqual(backend.runs.count, 1)
         XCTAssertEqual(backend.runs[0].shutdowns, 1)
