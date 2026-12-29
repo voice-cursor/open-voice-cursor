@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 ### Added
 
 - **Coding Agents** in Tools, off by default. Ask by voice what your Codex, Claude Code and Orca sessions are doing, pass a message on, start a task in a new session or stop one. It reaches the sessions directly, in a terminal, an editor or a desktop app, without using their windows. It never answers an approval.
@@ -147,7 +149,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sound without words, such as music, a cough or typing near the microphone, no longer pauses a task as speech that could not be understood. The task goes on from a new picture. Words that were heard and then lost still pause it.
 - Typing into web-based apps that ignore that request, such as Spotify. When an app's focused field cannot be read, Open Voice Cursor asks that app once for its accessibility tree the way VoiceOver does (`AXEnhancedUserInterface`), then reads the field again. Apps that ship the Chromium Embedded Framework are asked at once. No app that reads fine is asked.
 
-[Unreleased]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/voice-cursor/open-voice-cursor/releases/tag/v0.1.0
