@@ -35,6 +35,20 @@ internal struct DesktopStepTests {
         }
     }
 
+    @Test internal func readsCommandsForCodingAgents() throws {
+        #expect(try read(#"["agents"]"#) == .agent(.list))
+        #expect(try read(#"["agents","codex:1a2b3c4d","claude:5f878ff9"]"#) == .agent(.read(["codex:1a2b3c4d", "claude:5f878ff9"])))
+        #expect(try read(#"["agentSend","claude:1a2b3c4d","跑一下测试\n再提交"]"#) == .agent(.send(ref: "claude:1a2b3c4d", words: "跑一下测试\n再提交")))
+        #expect(try read(#"["agentStart","codex","Fix the login"]"#) == .agent(.start(app: "codex", task: "Fix the login", folder: nil)))
+        #expect(try read(#"["agentStart","claude","Fix it","~/code/app"]"#) == .agent(.start(app: "claude", task: "Fix it", folder: "~/code/app")))
+        let stop = try read(#"["agentStop","codex:1a2b3c4d"]"#)
+        #expect(stop == .agent(.stop("codex:1a2b3c4d")))
+        #expect(!stop.isInput && !stop.usesCoordinates)
+        for line in [#"["agentSend","codex:1a2b3c4d"]"#, #"["agentSend","codex:1a2b3c4d",""]"#, #"["agentStop"]"#, #"["agents",3]"#] {
+            #expect(throws: (any Error).self) { try read(line) }
+        }
+    }
+
     @Test internal func readsTimedAndStyledForms() throws {
         #expect(try read(#"["wait",12.25]"#) == .wait(12.25))
         #expect(try read(#"["move",5,6,400]"#) == .glide(try point(5, 6), 400))

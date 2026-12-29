@@ -1,4 +1,5 @@
 import AppKit
+import CodingAgents
 import LiveEngine
 import MacDesktop
 import Providers
@@ -77,6 +78,8 @@ import Providers
     func shellKey() async -> String? { await ShellKey.find() }
     func saveKey(_ key: String, for service: ModelService) { KeyStore.save(key, for: service) }
     func deleteKey(_ service: ModelService) { KeyStore.delete(service) }
+
+    let agents: any AgentShelf = CodingAgents()
 
     func latestRelease() async throws -> Release { try await Release.latest() }
 

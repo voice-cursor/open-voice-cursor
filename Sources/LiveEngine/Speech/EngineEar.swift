@@ -20,7 +20,8 @@ final class EngineEar {
     var onCommand: (String) -> Void = { _ in }
     /// There was sound, but no words in it.
     var onIncomplete: () -> Void = {}
-    var onFailure: () -> Void = {}
+    /// Why the recognizer is gone, or nil for the microphone, and whether the recognizer had worked before.
+    var onFailure: (ProviderError?, _ hadAnswered: Bool) -> Void = { _, _ in }
     var onLevel: (Double) -> Void = { _ in }
     /// What the session's own voice is saying now. The microphone hears it too. Speech that does not match it is the user
     /// talking over the reply.
@@ -46,6 +47,8 @@ final class EngineEar {
     /// The utterance being heard: one segment for each stretch of speech between two silences.
     private var segments: [Segment] = []
     private var stopped = false
+    private var opened = ContinuousClock.now
+    private var hasNews = false
     /// The microphone was closed on purpose, so its end is no failure, also once the last words are in.
     private var isFinishing = false
     private var draining: CheckedContinuation<Void, Never>?
@@ -68,13 +71,16 @@ final class EngineEar {
                 for await sound in outbox.stream {
                     do {
                         if let sound { try await recognizer.hear(sound) } else { try await recognizer.endUtterance() }
-                    } catch { return self?.fail() ?? () }
+                    } catch { return self?.fail(.from(error)) ?? () }
                 }
             },
             Task { [weak self] in
                 while !Task.isCancelled {
-                    guard let news = try? await recognizer.news() else { return self?.fail() ?? () }
-                    news.forEach { self?.receive($0) }
+                    do {
+                        let news = try await recognizer.news()
+                        self?.hasNews = true
+                        news.forEach { self?.receive($0) }
+                    } catch { return self?.fail(.from(error)) ?? () }
                 }
             },
             Task { [weak self] in
@@ -117,10 +123,12 @@ final class EngineEar {
     /// The user took control: what has been said so far is not acted on.
     func discard() { segments = [] }
 
-    private func fail() {
+    private func fail(_ why: ProviderError? = nil) {
         guard !stopped else { return }
         stop()
-        onFailure()
+        // Some recognizers say nothing before they hear words, and one can speak only to refuse. Neither try lasts this long.
+        let lived = opened.duration(to: .now)
+        onFailure(why, lived > (hasNews ? .seconds(5) : .seconds(90)))
     }
 
     private func expire() {

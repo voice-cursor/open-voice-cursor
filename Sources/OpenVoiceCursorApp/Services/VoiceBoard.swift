@@ -56,6 +56,7 @@ import Providers
         } then: { [self] in
             if !typed.isEmpty { keep(typed, for: account) }
             model.change { $0.voice = VoiceSettings(provider: service.id, model: own) }
+            model.voiceWorks()
         }
     }
 
@@ -82,6 +83,9 @@ import Providers
         model.refreshVoice()
         objectWillChange.send()
     }
+
+    /// The key it shares with a model has just passed.
+    func works(_ account: ModelService) { if let problem, VoiceService.find(problem.service)?.account == account { self.problem = nil } }
 
     func canForget(_ service: VoiceService) -> Bool { service.account.map { !$0.isKnown && backend.hasKey($0) } ?? false }
 
@@ -111,7 +115,7 @@ import Providers
         model.refreshVoice()
     }
 
-    private static func words(_ failure: ProviderError, _ service: VoiceService) -> String {
+    static func words(_ failure: ProviderError, _ service: VoiceService) -> String {
         switch failure {
         case .unauthorized: return "\(service.name) did not accept this key."
         case .forbidden, .modelNotFound, .badRequest: return "\(service.name) does not let this key use \(service.model)."

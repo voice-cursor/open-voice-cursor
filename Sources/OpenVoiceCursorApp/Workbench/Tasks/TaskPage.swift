@@ -175,7 +175,7 @@ struct TaskPage: View {
         if let shown = chosen(task) {
             text("Message", "sent with this request", shown.message)
             text("Reply", "one command a line", shown.commands.map(\.line).joined(separator: "\n"))
-            text("Instructions", "the same for every request", EngineSession.instructions)
+            text("Instructions", "the same for every request", EngineSession.instructions(for: EngineSettings(model.preferences)))
         }
     }
 

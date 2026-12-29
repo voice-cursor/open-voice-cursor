@@ -92,6 +92,7 @@ extension EnginePlans {
         context.displays = desktop.window.displayList()
         desktop.measureRoundTrip()
         var options = EngineDesktopRequest.Options(model: desktop.settings.model, tier: desktop.tier)
+        options.instructions = EngineInstructions.text(desktop.settings)
         options.round = round.id
         options.effort = desktop.effort
         options.purpose = .execution

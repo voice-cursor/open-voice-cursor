@@ -8,54 +8,30 @@ struct KeyDetails: View {
     let service: ModelService
     @ObservedObject var model: AppModel
     @ObservedObject var board: ServiceBoard
-    /// Off where the models stand right beside it.
-    var offersModel = true
     let choose: () -> Void
     @State private var key = ""
-    @State private var isReplacing = false
 
     private var state: ServiceBoard.State { board.state(service) }
     private var isInUse: Bool { model.draft.service == service }
 
     var body: some View {
-        if state.isConnected, !isReplacing {
-            Text(summary).foregroundStyle(Bench.muted)
+        if state.isConnected { Text(summary).foregroundStyle(Bench.muted).task { await board.list(service) } }
+        if service.needsKey {
+            KeyField(service: service, model: model, board: board, key: $key, button: board.isChecking ? "Checking…" : state.isConnected ? "Save" : "Connect", submit: connect) {
+                Task { await model.useFoundKey() }
+            }
+        }
+        if state.isConnected {
             HStack(spacing: 8) {
-                if !isInUse, offersModel {
+                if !isInUse {
                     if let first = service.models.first {
                         Button("Use \(first.name)") { Task { await board.use(.init(service: service, model: .init(id: first.id, name: first.name))) } }
                             .buttonStyle(BenchMainButton()).disabled(board.trying != nil)
                     } else { Button("Choose a Model", action: choose).buttonStyle(BenchMainButton()) }
                 }
-                if service.needsKey { Button("Replace Key") { isReplacing = true }.buttonStyle(BenchButton()) }
                 if !board.isFromEnvironment(service) {
                     Button(service.isKnown ? "Disconnect" : "Remove") { board.disconnect(service) }.buttonStyle(BenchButton())
                 }
-            }
-            .task { await board.list(service) }
-        } else {
-            if service == .openAI, model.foundKey {
-                HStack(spacing: 8) {
-                    Text("Found \(ProviderDraft.environmentName) in your shell.").fixedSize(horizontal: false, vertical: true)
-                    Button("Use This Key") {
-                        Task {
-                            await model.useFoundKey()
-                            board.refresh()
-                        }
-                    }
-                    .buttonStyle(BenchButton()).disabled(model.vision == .checking)
-                }
-            }
-            HStack(spacing: 8) {
-                SecureField("\(service.name) API key", text: $key, prompt: mutedText("Paste your key")).modifier(BenchField()).accessibilityLabel("\(service.name) API key").onSubmit(connect)
-                Button(state.isBusy ? "Checking…" : "Connect", action: connect).buttonStyle(BenchMainButton())
-                    .disabled(state.isBusy || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if isReplacing { Button("Cancel") { (isReplacing, key) = (false, "") }.buttonStyle(BenchButton()) }
-            }
-            HStack(spacing: 14) {
-                if let page = service.keyPage { Link("Get a key ↗", destination: page) }
-                Text("Kept in your Keychain, sent only to \(service.isKnown ? service.name : service.place).").foregroundStyle(Bench.muted)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         if let problem = state.problem { ProblemText(words: problem) }
@@ -70,7 +46,7 @@ struct KeyDetails: View {
     private func connect() {
         Task {
             await board.connect(service, key: key)
-            if board.state(service).problem == nil { (isReplacing, key) = (false, "") }
+            if board.state(service).problem == nil { key = "" }
         }
     }
 }

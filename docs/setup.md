@@ -9,7 +9,7 @@ You need your own OpenAI API key with billing and access to an image-capable mod
 **A session controls your Mac for real and does not ask before each step.** A step can send, delete or buy something. Start with a blank document, and hide private windows and notifications: screenshots of your displays are sent to OpenAI.
 
 1. Open **Settings → Permissions** and choose **Allow** for **Screen Recording** and **Accessibility**. System Settings opens with a card over it: drag Open Voice Cursor from the card into the list. From macOS 27.3 on, the card says what to switch on instead. macOS may ask to quit and reopen Open Voice Cursor; it comes back by itself.
-2. In the first step of the setup, choose a service and paste your key. **Settings → Models** has the same. If your shell exports `OPENAI_API_KEY`, **Home** and this page offer it: **Use This Key** checks and saves it in one step.
+2. In the first step of the setup, choose a service, paste your key and press **Continue**. It checks the key and the model together. If a key stops working later, **Home** asks for a new one. **Settings → Models** has the same. If your shell exports `OPENAI_API_KEY`, **Home** and this page offer it: **Use This Key** checks and saves it in one step.
 3. Open a blank TextEdit document, then come back to **Home**. The Dock icon brings the window back.
 4. Type `Type hello in the document.` and press Return, or choose **Tap to start with voice** and say it. The window steps aside and Viki appears at the top right.
 
@@ -137,9 +137,33 @@ These ran in Ollama 0.40.26 on a Mac mini (M5 Pro, 24 GB of memory) in December 
 
 Passing is not the same as finishing a task. With version 0.2.0 `qwen3-vl:8b-instruct` opened an app when asked. It did not finish a sum in Calculator, a new reminder, opening a website or typing into a document: it took 7 to 23 seconds a step and often repeated the same click. For anything beyond one simple step, use a cloud model.
 
+## Coding agents
+
+Turn on **Tools → Coding Agents** and use Codex, Claude Code or Orca as you always do. Then ask, for example:
+
+- “What are my agents doing?”
+- “Tell the Claude in the billing project to run the tests before it commits.”
+- “Have Codex fix the login page in the web app project.”
+
+**Agents** in the bar on the left shows the sessions themselves, with a tab for each agent:
+
+| | Shows |
+| --- | --- |
+| **Open** | Sessions a program has open now |
+| **Active** | Those that work or wait for you |
+| **All** | The earlier ones as well, by day |
+
+Click a session to read what was said last, send it a message, stop it, or bring up its app.
+
+- A session of Codex that is not open keeps your message until its app opens it. Without the Codex app it goes on in Codex's background service.
+- Claude Code takes no message for a session that is not open. **Copy Resume Command** gives you the command that opens it again in a terminal.
+- Orca has to be running. It passes messages to its chats, not to agents in its terminals. Agents it runs on other computers are not shown.
+
+Claude Code needs version 2.1.145 or later (`claude update`). A new task goes to the Codex or Claude app if you have it. Otherwise it runs in Codex's background service or in a background session of Claude Code. Sessions in an app, and Claude Code in a terminal, can only be stopped in their own window.
+
 ## Voice models
 
-The model that turns what you say into words is chosen apart from the one that does the tasks, in the second step of the setup or in **Settings → Voice**. A choice is tried before it is kept. No sound is sent for that.
+The model that turns what you say into words is chosen apart from the one that does the tasks, in the second step of the setup or in **Settings → Voice**. If the key of your model can do both, the setup uses it for voice as well. A choice is tried before it is kept. No sound is sent for that.
 
 | `voice.provider` | Model | Key |
 | --- | --- | --- |

@@ -1,3 +1,4 @@
+import Providers
 import XCTest
 @testable import OpenVoiceCursorApp
 
@@ -120,5 +121,85 @@ import XCTest
         let late = await ShellKey.find(shell: stuck, limit: 0.3)
         XCTAssertNil(late)
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
+    }
+
+    // MARK: A saved key the service no longer takes
+
+    private func relaunched(_ backend: FakeBackend) async -> AppModel {
+        backend.grants = .executeAndTalk
+        _ = await connectedModel(backend)
+        let model = AppModel(backend: backend)
+        model.loadSavedKey()
+        await model.refreshPermissions()
+        return model
+    }
+
+    func testARefusedKeyBringsTheSetupBackAtLaunchAndNothingStarts() async {
+        let backend = FakeBackend(), model = await relaunched(backend)
+        backend.validKeys = []
+        XCTAssertNil(model.setupNeeded)
+        await model.checkKeys()
+        XCTAssertEqual(model.vision, .failed("OpenAI did not accept this key."))
+        XCTAssertEqual(model.setupNeeded, .model)
+        XCTAssertEqual(backend.keychain, "test-key", "only the user removes a key")
+        XCTAssertTrue(backend.liveRequests.isEmpty)
+    }
+
+    func testAPressWaitsForTheKeyAndStopsAtARefusedOne() async {
+        let backend = FakeBackend(), model = await relaunched(backend)
+        backend.validKeys = []
+        let opened = await model.open(.voice)
+        XCTAssertFalse(opened)
+        XCTAssertEqual(model.setupNeeded, .model)
+        XCTAssertTrue(backend.liveRequests.isEmpty, "it never gets as far as listening")
+    }
+
+    func testAKeyIsAskedAboutOnceUntilSomethingFails() async {
+        let backend = FakeBackend(), model = await relaunched(backend)
+        await model.checkKeys()
+        await model.open(.voice)
+        XCTAssertTrue(model.talking)
+        XCTAssertEqual([backend.keyChecks, backend.checkedVoices.count], [1, 1])
+        backend.callbacks[0].onEnded("The provider rejected the API key (401).")
+        await drainMain()
+        backend.validKeys = []
+        let opened = await model.open(.typing)
+        XCTAssertFalse(opened)
+        XCTAssertEqual(backend.keyChecks, 2)
+    }
+
+    func testWithoutAConnectionAPressSaysSoAndTheKeyIsNotBlamed() async {
+        let backend = FakeBackend(), model = await relaunched(backend)
+        backend.keyError = ProviderError.network
+        await model.checkKeys()
+        XCTAssertNil(model.notice, "at launch the network may still be on its way")
+        let opened = await model.open(.typing)
+        XCTAssertFalse(opened)
+        XCTAssertEqual(model.notice, "OpenAI could not be reached. Check your connection, then try again.")
+        XCTAssertNil(model.setupNeeded)
+        backend.keyError = nil
+        let again = await model.open(.typing)
+        XCTAssertTrue(again)
+    }
+
+    func testAVoiceModelThatRefusesHoldsBackOnlyVoice() async {
+        let backend = FakeBackend(), model = await relaunched(backend)
+        backend.voiceError = ProviderError.forbidden
+        let spoken = await model.open(.voice)
+        XCTAssertFalse(spoken)
+        XCTAssertEqual(model.missing, .voice)
+        let typed = await model.open(.typing)
+        XCTAssertTrue(typed)
+    }
+
+    func testAKeyRefusedDuringASessionEndsIt() async {
+        let backend = FakeBackend(), model = await relaunched(backend)
+        await model.open(.voice)
+        backend.validKeys = []
+        backend.runs[0].statuses[0](.refused)
+        await drainMain()
+        for _ in 0..<50 where model.hasLive { await Task.yield() }
+        XCTAssertFalse(model.hasLive || model.talking || model.reconnecting)
+        XCTAssertEqual(model.setupNeeded, .model)
     }
 }

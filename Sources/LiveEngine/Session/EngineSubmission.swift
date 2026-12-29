@@ -183,7 +183,7 @@ extension DesktopStep {
     /// Its result comes only with the next message, so the reply is over with it.
     nonisolated internal var closesReply: Bool {
         switch self {
-        case .observe, .inspect, .page, .apps, .recall, .historyPage: return true
+        case .observe, .inspect, .page, .apps, .agent, .recall, .historyPage: return true
         default: return false
         }
     }

@@ -1,4 +1,5 @@
 import AppKit
+import CodingAgents
 import Providers
 import SwiftUI
 import XCTest
@@ -119,6 +120,15 @@ import XCTest
         XCTAssertEqual(backend.runs[0].submits, ["Open Notes"])
     }
 
+    func testTheSetupCanBeClosedAndTheNextPressOpensItAgain() async {
+        let backend = FakeBackend(grants: .executeAndTalk), model = AppModel(backend: backend), delegate = makeDelegate(model)
+        delegate.place.isSetupClosed = true
+        await delegate.start(.voice)
+        XCTAssertFalse(delegate.place.isSetupClosed)
+        XCTAssertFalse(model.hasLive)
+        XCTAssertEqual(delegate.place.page, .home)
+    }
+
     func testAModelThatFailedOrWasNeverCheckedOnThisMacKeepsTheSetupOpen() async {
         let backend = FakeBackend(grants: .execute), model = AppModel(backend: backend)
         await model.refreshPermissions()
@@ -200,27 +210,30 @@ import XCTest
         await model.lookForKey()
         await model.board.lookForServers()
         try draw(model, place, "setup-pick")
-        func step(_ stage: ModelStep.Stage, _ name: String) throws {
+        place.isSetupClosed = true
+        try draw(model, place, "setup-closed")
+        place.isSetupClosed = false
+        func step(_ service: String?, _ name: String) throws {
             for dark in [false, true] {
-                try render(SetupView(model: model, place: place, step: .model, stage: stage).font(Bench.body).foregroundStyle(Bench.text),
+                try render(SetupView(model: model, place: place, board: model.board, step: .model, choice: .init(service: service)).font(Bench.body).foregroundStyle(Bench.text),
                            size: CGSize(width: 860, height: 560), dark: dark, name: "bench-setup-\(name)-\(dark ? "dark" : "light")")
             }
         }
-        try step(.service("openai"), "openai")
-        try step(.service("anthropic"), "anthropic")
-        try step(.service("ollama"), "ollama")
-        try step(.service("lmstudio"), "lmstudio")
-        try step(.service(ModelsPage.adding), "server")
+        try step("openai", "openai")
+        try step("anthropic", "anthropic")
+        try step("ollama", "ollama")
+        try step("lmstudio", "lmstudio")
+        try step(ModelsPage.adding, "server")
         backend.visionError = ProviderError.unauthorized
         model.draft.key = "test-key"
         await model.verifyModel()
-        try step(.chosen, "failed")
+        try step(nil, "failed")
         backend.visionError = nil
         await model.verifyModel()
-        try step(.chosen, "ready")
+        try step(nil, "ready")
         func voice(_ stage: VoiceStep.Stage?, _ name: String) throws {
             for dark in [false, true] {
-                try render(SetupView(model: model, place: place, step: .voice, voiceStage: stage).font(Bench.body).foregroundStyle(Bench.text),
+                try render(SetupView(model: model, place: place, board: model.board, step: .voice, voiceStage: stage).font(Bench.body).foregroundStyle(Bench.text),
                            size: CGSize(width: 860, height: 560), dark: dark, name: "bench-voice-\(name)-\(dark ? "dark" : "light")")
             }
         }
@@ -250,6 +263,23 @@ import XCTest
         place.setup = .access
         try draw(model, place, "setup-allowed")
         XCTAssertFalse(backend.permissionCalls.contains { $0.1 }, "drawing asks for nothing")
+    }
+
+    func testDrawsTheCardForAKeyThatStoppedWorking() async throws {
+        let backend = FakeBackend(grants: .executeAndTalk), place = BenchPlace()
+        _ = await connectedModel(backend)
+        let model = AppModel(backend: backend)
+        model.loadSavedKey()
+        await model.refreshPermissions()
+        backend.validKeys = []
+        await model.checkKeys()
+        try draw(model, place, "fix-key")
+        place.show(.models)
+        try draw(model, place, "settings-refused")
+        model.forgetKey()
+        place.page = .home
+        try draw(model, place, "fix-missing")
+        XCTAssertNil(place.setup, "the setup is not walked through again")
     }
 
     func testWithoutTheMicrophoneTheSessionOpensForTyping() async {
@@ -354,8 +384,12 @@ import XCTest
         try draw(model, place, "tools")
         place.page = .tool(Tool.chrome.id)
         XCTAssertEqual(place.title, "Tools")
-        XCTAssertNil(Tool.chrome.store, "nothing to install before the app can use it")
+        XCTAssertEqual(Tool.chrome.state(model.preferences), .planned, "nothing to install before the app can use it")
         try draw(model, place, "tool")
+        place.page = .tool(Tool.agents.id)
+        XCTAssertEqual(Tool.agents.state(model.preferences), .off, "the user turns it on")
+        try draw(model, place, "tool-agents")
+        model.change { $0.codingAgents = false }
         place.page = .home
         backend.grants = .executeAndTalk
         model.draft.key = "test-key"
@@ -364,6 +398,54 @@ import XCTest
         await model.open(.voice)
         place.draft = "Rename the screenshots by date"
         try draw(model, place, "home-running")
+    }
+
+    func testDrawsTheAgents() async throws {
+        let backend = FakeBackend(grants: .execute), model = await connectedModel(backend), place = BenchPlace(), board = model.agents
+        place.page = .agents
+        try draw(model, place, "agents-off")
+        await board.lookForOpen()
+        XCTAssertNil(board.open, "nothing is looked for while it is off")
+        XCTAssertEqual(backend.shelf.asked, 0)
+        model.change { $0.codingAgents = true }
+        func session(_ id: Int, _ app: AgentApp, _ title: String, _ folder: String, _ place: String, _ state: AgentSummary.State, hours: Double) -> AgentSummary {
+            AgentSummary(id: "\(app.rawValue):\(id)", app: app, title: title, folder: folder, place: place, state: state, updated: Date().addingTimeInterval(-hours * 3_600))
+        }
+        backend.shelf.listings = [
+            .codex: AgentListing([session(1, .codex, "Fix the login test", "~/code/web", "Codex in a terminal", .working, hours: 0),
+                                  session(2, .codex, "Move billing to the new API", "~/code/billing", "Codex in a terminal", .needsApproval, hours: 0.1),
+                                  session(3, .codex, "Clean up old jobs", "~/code/jobs", "Codex in ChatGPT", .idle, hours: 1)]),
+            .claude: AgentListing([session(4, .claude, "Write the release notes", "~/code/web", "Claude Code in a terminal", .idle, hours: 1)]),
+            .orca: AgentListing([session(5, .orca, "Compare the two parsers", "~/code/parser", "Codex chat in Orca", .idle, hours: 80)]),
+        ]
+        backend.shelf.earlier[.codex] = (0..<60).map { session(100 + $0, .codex, ["Explain the cache", "Rename the settings", "Draft the migration"][$0 % 3], "~/code/web", "Codex, not open", .closed, hours: 20 + 9 * Double($0)) }
+        await board.lookForOpen()
+        await board.lookForPast(.codex)
+        XCTAssertEqual(board.sessions(.codex).count, 53)
+        try draw(model, place, "agents")
+        await board.lookForPast(.codex, more: true)
+        XCTAssertEqual(board.sessions(.codex).count, 63)
+        XCTAssertEqual(board.past[.codex]?.hasMore, false)
+        XCTAssertEqual(board.sessions(.codex).filter(AgentFilter.active.takes).map(\.title), ["Fix the login test", "Move billing to the new API"])
+        XCTAssertEqual(board.sessions(.codex).filter(AgentFilter.open.takes).count, 3)
+        XCTAssertEqual(board.sessions(.codex).filter { $0.matches("login web") }.count, 1)
+        place.agent = .orca
+        try draw(model, place, "agents-orca")
+
+        backend.shelf.talk = AgentConversation([.init(.user, "The login test fails on CI. Fix it."), .init(.action, "Command swift test --filter Login (completed)"),
+            .init(.agent, "The test waited for a fixed time. It now waits for the page itself, and passes ten times in a row."), .init(.user, "Good. Run the whole suite."),
+            .init(.action, "Command swift test (inProgress)")], canStop: true, opensIn: "ChatGPT")
+        await board.read("codex:1")
+        let sent = await board.send(" Commit it ", to: "codex:1")
+        XCTAssertTrue(sent)
+        XCTAssertEqual(backend.shelf.messages, ["codex:1 Commit it"])
+        place.page = .agent("codex:1")
+        XCTAssertEqual(place.title, "Agents")
+        try draw(model, place, "agent")
+        backend.shelf.isRefused = true
+        let refused = await board.send("More", to: "codex:1")
+        XCTAssertFalse(refused, "the words stay in the field")
+        XCTAssertEqual(board.news["codex:1"], "Not sent: it is busy.")
     }
 
     func testDrawsTasks() async throws {

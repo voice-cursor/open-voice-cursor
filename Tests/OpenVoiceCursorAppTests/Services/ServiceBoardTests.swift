@@ -127,4 +127,60 @@ import XCTest
         XCTAssertNil(board.move(.ollama, to: ""))
         XCTAssertEqual(model.draft.service, .ollama)
     }
+
+    // MARK: One press
+
+    func testOnePressChecksTheKeyAndTheModel() async {
+        let backend = FakeBackend(), model = AppModel(backend: backend), board = model.board
+        backend.validKeys = ["good"]
+        var works = await board.setUp(.openAI, key: "bad", model: "gpt-6.1-terra")
+        XCTAssertFalse(works)
+        XCTAssertEqual(board.problem(with: .openAI), "OpenAI did not accept this key.")
+        XCTAssertNil(backend.keychain)
+        works = await board.setUp(.anthropic, key: "good", model: "claude-sonnet-5-6")
+        XCTAssertTrue(works)
+        XCTAssertEqual(model.draft.model, "claude-sonnet-5-6")
+        XCTAssertEqual(backend.visionCalls, 1, "only the chosen model is paid for")
+        works = await board.setUp(.anthropic, key: "", model: "claude-sonnet-5-6")
+        XCTAssertTrue(works)
+        XCTAssertEqual(backend.visionCalls, 1)
+    }
+
+    func testANewKeyTakesBackEverythingSaidAboutTheOldOne() async {
+        let backend = FakeBackend(grants: .executeAndTalk)
+        _ = await connectedModel(backend)
+        let model = AppModel(backend: backend), board = model.board
+        model.loadSavedKey()
+        await model.refreshPermissions()
+        backend.validKeys = ["new"]
+        await model.checkKeys()
+        // Trying what is there first leaves its own words behind.
+        backend.visionError = ProviderError.unauthorized
+        backend.voiceError = ProviderError.unauthorized
+        await board.use(.init(service: .openAI, model: .init(id: "another-model")))
+        await model.voices.use(.openAI)
+        await board.connect(.openAI, key: "wrong")
+        XCTAssertNotNil(board.problem ?? board.state(.openAI).problem)
+        XCTAssertNotNil(model.voices.problem)
+        XCTAssertTrue(model.isKeyRefused)
+        XCTAssertFalse(board.isMissed(.openAI, "another-model"), "it was the key, not the model")
+        (backend.visionError, backend.voiceError) = (nil, nil)
+        await board.setUp(.openAI, key: "new", model: model.draft.model)
+        XCTAssertNil(board.problem)
+        XCTAssertNil(board.problem(with: .openAI))
+        XCTAssertNil(model.voices.problem)
+        XCTAssertNil(model.notice)
+        XCTAssertNil(model.missing)
+        XCTAssertFalse(model.isKeyRefused)
+        XCTAssertNil(model.setupNeeded)
+    }
+
+    func testOnlyTheFirstRunIsASetup() async {
+        let backend = FakeBackend(grants: .executeAndTalk)
+        let first = await connectedModel(backend)
+        XCTAssertFalse(first.wasSetUp)
+        await first.open(.typing)
+        XCTAssertTrue(first.wasSetUp)
+        XCTAssertTrue(AppModel(backend: backend).wasSetUp)
+    }
 }

@@ -20,7 +20,11 @@ public final class EngineSession {
         case hungUp
     }
 
-    public enum Voice: Sendable { case listening, speaking, transcribing, unheard, failed }
+    public enum Voice: Sendable {
+        case listening, speaking, transcribing, unheard
+        /// Without a reason it was the microphone. `hadAnswered`: the recognizer had worked before.
+        case failed(ProviderError?, hadAnswered: Bool)
+    }
 
     public var onEvent: (Event) -> Void = { _ in }
     public var settings: EngineSettings { didSet { desktop?.settings = settings } }
@@ -45,7 +49,7 @@ public final class EngineSession {
     /// The model has put words on the screen, so its answer need not be shown twice.
     public var hasWordsOnScreen: Bool { desktop?.annotations.showsCard == true }
     /// What the model is told with every request.
-    public static var instructions: String { EngineInstructions.text }
+    public static func instructions(for settings: EngineSettings) -> String { EngineInstructions.text(settings) }
 
     private let config: ProviderConfig
     private let hasVoice: Bool
@@ -130,6 +134,7 @@ public final class EngineSession {
         ears = [:]
         desktop?.interrupt()
         desktop?.reset()
+        if let agents = desktop?.agents { Task { await agents.close() } }
         desktop = nil
         window.stop()
         provider.close()
@@ -260,9 +265,9 @@ public final class EngineSession {
             onVoice(.listening)
             self?.desktop?.plans.forget()
         }
-        ear.onFailure = { [weak self] in
+        ear.onFailure = { [weak self] why, hadAnswered in
             self?.ears[id] = nil
-            onVoice(.failed)
+            onVoice(.failed(why, hadAnswered: hadAnswered))
         }
         ear.onBargeIn = { [weak self] in self?.reply.stop() }
         ear.sounding = reply.words

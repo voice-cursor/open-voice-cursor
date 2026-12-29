@@ -1,3 +1,4 @@
+import CodingAgents
 import CoreGraphics
 import Foundation
 import Providers
@@ -35,6 +36,28 @@ import Providers
     }
     func stopVoice() { voiceStops += 1 }
     func shutdown() async { shutdowns += 1 }
+}
+
+@MainActor final class FakeShelf: AgentShelf {
+    var listings: [AgentApp: AgentListing] = [:]
+    var earlier: [AgentApp: [AgentSummary]] = [:]
+    var talk = AgentConversation()
+    var isRefused = false
+    private(set) var asked = 0
+    private(set) var messages: [String] = []
+    func open() async -> [AgentApp: AgentListing] { asked += 1; return listings }
+    func past(_ app: AgentApp, limit: Int) async -> AgentListing {
+        let all = earlier[app] ?? []
+        return AgentListing(Array(all.prefix(limit)), hasMore: all.count > limit)
+    }
+    func conversation(_ id: String) async -> AgentConversation { talk }
+    func message(_ text: String, to id: String) async -> (isSent: Bool, words: String) {
+        if isRefused { return (false, "not sent: it is busy") }
+        messages.append("\(id) \(text)")
+        return (true, "arrived in “Fix”")
+    }
+    func stop(_ id: String) async -> String { "stopped" }
+    func show(_ id: String) async {}
 }
 
 extension [Permission: Bool] {
@@ -102,7 +125,11 @@ extension [Permission: Bool] {
     func hasKey(_ service: ModelService) -> Bool { keychains[KeyStore.account(service)] != nil }
     /// Keys a service takes. Nil takes any.
     var validKeys: Set<String>?
+    private(set) var keyChecks = 0
+    var keyError: Error?
     func checkKey(_ key: String, for service: ModelService) async throws {
+        keyChecks += 1
+        if let keyError { throw keyError }
         if let validKeys, !validKeys.contains(key) { throw ProviderError.unauthorized }
     }
     /// What each service has, by id. One that is not here does not answer.
@@ -134,6 +161,9 @@ extension [Permission: Bool] {
     }
     var release: Release?
     private(set) var releaseCalls = 0
+    let shelf = FakeShelf()
+    var agents: any AgentShelf { shelf }
+
     func latestRelease() async throws -> Release {
         releaseCalls += 1
         guard let release else { throw ProviderError.network }

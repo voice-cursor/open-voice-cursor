@@ -8,10 +8,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Coding Agents** in Tools, off by default. Ask by voice what your Codex, Claude Code and Orca sessions are doing, pass a message on, start a task in a new session or stop one. It reaches the sessions directly, in a terminal, an editor or a desktop app, without using their windows. It never answers an approval.
+- **An Agents page.** A tab for each coding agent, with its sessions sorted into Open, Active and All, earlier ones by day, and a search. A session opens to what was said last, with a field to send it a message.
 - **Check for updates.** The app asks GitHub once a day whether a newer version is out and says so at the bottom of the window. It downloads and installs nothing by itself. Turn it off in **Settings → General**.
 - **Where the time of a task went.** A task shows thinking and acting on one bar, how long each command took, and tokens and cost next to each request.
 - **Run Again** on a task starts it once more with the same words.
 - A failed task says why in the list, too.
+
+### Changed
+
+- The setup on Home can be closed to look around. Nothing starts before it is done: the next press opens it again.
+- The first step of the setup is one page: the service, its key and the model, checked with one press. A key that can also hear sets up voice.
+- A key that stops working later no longer brings back the setup. A small card asks for a new one.
+- In **Settings → Models**, a new key goes straight into the field of its service.
+
+### Fixed
+
+- A key that is missing, wrong or was taken back stops a session before it starts, and Home says so at launch. Voice no longer switches between Listening and Reconnecting without end.
+- What was said about a refused key goes away as soon as a new one works.
 
 ## [0.2.1] - 2026-12-28
 

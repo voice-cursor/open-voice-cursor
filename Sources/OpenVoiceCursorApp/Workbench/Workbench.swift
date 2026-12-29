@@ -16,17 +16,24 @@ struct Workbench: View {
     var actions = Actions()
 
     /// Only Home is held back. A running session has all it needs.
-    private var needed: SetupStep? { place.page == .home && !model.hasLive ? place.setup ?? model.setupNeeded : nil }
+    private var isHeld: Bool { place.page == .home && !model.hasLive && !place.isSetupClosed }
+    /// Whoever has been through the setup is not sent there again because of a key.
+    private var needsFix: Bool { isHeld && model.wasSetUp && model.preferences.voice != nil && (model.setupNeeded == .model || place.isFixing) }
+    private var needed: SetupStep? { isHeld && !needsFix ? place.setup ?? model.setupNeeded : nil }
 
     var body: some View {
         bench
-            .disabled(needed != nil)
-            .accessibilityHidden(needed != nil)
-            .overlay { if let needed { SetupView(model: model, place: place, step: needed) } }
+            .disabled(needed != nil || needsFix)
+            .accessibilityHidden(needed != nil || needsFix)
+            .overlay {
+                if needsFix { FixModelView(model: model, place: place, board: model.board) }
+                else if let needed { SetupView(model: model, place: place, board: model.board, step: needed) }
+            }
             .font(Bench.body)
             .foregroundStyle(Bench.text)
             .ignoresSafeArea()
             .onChange(of: needed, initial: true) { if place.setup != needed { place.setup = needed } }
+            .onChange(of: model.setupNeeded) { if model.setupNeeded == nil { place.isSetupClosed = false } }
             .frame(minWidth: 860, minHeight: 560)
             .task { await model.refreshPermissions() }
     }
@@ -54,8 +61,10 @@ struct Workbench: View {
         case .home: HomePage(model: model, place: place, actions: actions)
         case .tasks: TasksPage(history: model.history, place: place)
         case .task(let id): TaskPage(model: model, history: model.history, place: place, id: id, again: actions.send)
-        case .tools: ToolsPage(place: place)
-        case .tool(let id): if let tool = Tool.all.first(where: { $0.id == id }) { ToolPage(tool: tool, place: place) }
+        case .agents: AgentsPage(model: model, place: place, board: model.agents)
+        case .agent(let id): AgentPage(id: id, place: place, board: model.agents)
+        case .tools: ToolsPage(model: model, place: place)
+        case .tool(let id): if let tool = Tool.all.first(where: { $0.id == id }) { ToolPage(tool: tool, model: model, place: place) }
         case .settings: SettingsView(model: model, place: place, showRecordings: actions.showRecordings)
         }
     }
@@ -64,6 +73,7 @@ struct Workbench: View {
         VStack(spacing: 4) {
             RailButton(symbol: "house", name: "Home", isOn: place.page == .home) { place.page = .home }
             RailButton(symbol: "list.bullet", name: "Tasks", isOn: place.title == "Tasks") { place.page = .tasks }
+            RailButton(symbol: "terminal", name: "Agents", isOn: place.title == "Agents") { place.page = .agents }
             RailButton(symbol: "puzzlepiece.extension", name: "Tools", isOn: place.title == "Tools") { place.page = .tools }
             Spacer()
             RailButton(symbol: "chevron.left.forwardslash.chevron.right", name: "Source on GitHub", isOn: false) { NSWorkspace.shared.open(Bench.repository) }

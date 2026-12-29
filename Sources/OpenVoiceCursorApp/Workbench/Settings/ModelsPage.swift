@@ -34,6 +34,8 @@ struct ModelsPage: View {
         }
         .onChange(of: choosing) { if choosing { reveal(Self.top) } }
         .task {
+            // The field for a new key is what the user came for.
+            if open == nil, model.isKeyRefused { open = model.draft.service.id }
             board.refresh()
             await model.lookForKey()
             // While the page is open, a server that is started shows up by itself.
@@ -87,6 +89,7 @@ struct ModelsPage: View {
         let place = service.isOnThisMac ? "\(service.name) on this Mac" : service.name
         if board.trying != nil || model.vision == .checking { StatusWord(words: "Checking that it can find things on a screen…", color: Bench.attention) }
         else if !model.draft.isConnected(environment: model.environment) { StatusWord(words: "Not connected", color: Bench.muted) }
+        else if failure != nil { StatusWord(words: "Not working", color: Bench.bad) }
         else if model.vision == .passed { StatusWord(words: "Ready · \(place)") }
         else { StatusWord(words: "Checked at the next start · \(place)", color: Bench.muted) }
     }
@@ -103,6 +106,7 @@ struct ModelsPage: View {
                 SettingsText(title: service.name)
                 if state.isBusy { StatusWord(words: "Checking…", color: Bench.attention) }
                 else if service.isKnown, !service.needsKey { StatusWord(words: state.isConnected ? "Running" : "Not running", color: state.isConnected ? Bench.good : Bench.muted) }
+                else if service == model.draft.service, model.isKeyRefused { StatusWord(words: "Key not accepted", color: Bench.bad) }
                 else if state.isConnected { StatusWord(words: "Connected") }
                 else if !canOpen { Button("Connect") { open = service.id }.buttonStyle(BenchButton()) }
             } details: {

@@ -67,6 +67,7 @@ enum OpenVoiceCursorMain {
         model.$preferences.sink { [weak self] in self?.apply($0) }.store(in: &watches)
         model.loadSavedKey()
         Task { await model.lookForKey() }
+        Task { await model.checkKeys() }
         Task { await model.history.load() }
         showWorkbench()
     }
@@ -129,9 +130,11 @@ enum OpenVoiceCursorMain {
         if !wasLive {
             // The shortcut and the menus lead to the setup too.
             await model.refreshPermissions()
-            if model.setupNeeded != nil { return showWorkbench(.home) }
+            if model.setupNeeded != nil { return showSetup() }
         }
         guard await model.open(input) else {
+            // A key the service no longer takes shows only now.
+            if model.setupNeeded != nil { return showSetup() }
             // Quiet when the press was taken back or came twice; otherwise the workbench says what is missing.
             if model.notice != nil { showWorkbench(.home) }
             return
@@ -151,6 +154,12 @@ enum OpenVoiceCursorMain {
     private func waitForOtherApp() async {
         let limit = ContinuousClock.now + desk.patience
         while desk.isInFront(), ContinuousClock.now < limit { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
+    /// Also when the user has closed it before: nothing starts without what it asks for.
+    private func showSetup() {
+        place.isSetupClosed = false
+        showWorkbench(.home)
     }
 
     // MARK: Workbench
@@ -262,8 +271,8 @@ enum OpenVoiceCursorMain {
     func menuNeedsUpdate(_ menu: NSMenu) {
         items[.voice]?.title = !model.hasLive ? "Start with Voice"
             : model.talking || model.talkPending ? "Turn the Microphone Off" : "Turn the Microphone On"
-        items[.voice]?.isEnabled = model.canSpeak
-        items[.voice]?.toolTip = model.canSpeak ? nil : AppModel.needsVoice
+        items[.voice]?.isEnabled = model.canSpeak || model.setupNeeded != nil
+        items[.voice]?.toolTip = model.canSpeak || model.setupNeeded != nil ? nil : AppModel.needsVoice
         items[.stop]?.isEnabled = model.canStop
         items[.resume]?.isEnabled = model.canContinue
         items[.end]?.isEnabled = model.mode == .live

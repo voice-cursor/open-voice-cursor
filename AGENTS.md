@@ -22,6 +22,7 @@ Open Voice Cursor is a single native macOS app: `LiveEngine`, a model service of
 - `Sources/OpenVoiceCursorApp` owns the window, Viki, the shortcut and menus, the settings file, the start and end of a session, and the list of tasks.
 - `Sources/LiveEngine` runs a session: the picture of the screen, the model's connection and prompt, real input, the user's own input, and speech. `EngineSession` is its entry for the app. The prompt is `Model/EngineInstructions.swift`; look at the assembled request and the streamed output when you change model behavior.
 - `Sources/LiveExecution` holds the pure logic of a session: commands, words heard, tasks, recovery. No AppKit, no network.
+- `Sources/CodingAgents` finds, reads and writes the Codex, Claude Code and Orca sessions of this Mac. It never answers an approval and never deletes a conversation. `LiveAgentsTests` talks to a real session and runs only with the ref of one opened for it.
 - `Sources/Providers` holds the model and voice services, their protocols, and the check of a model.
 - `Sources/MacDesktop` handles macOS permissions and notices when macOS stops showing the app the user's input. It uses an event tap that passes every event on unchanged, so it needs Accessibility, not Input Monitoring.
 - `Benchmarks` gives real tasks to Open Voice Cursor and other agents on a real Mac. It takes over the desktop and uses the model provider, so run it only when the person at the Mac asked for it. `Benchmarks/test_checks.py` is offline.

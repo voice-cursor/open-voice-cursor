@@ -12,7 +12,7 @@ extension DesktopStep {
     public var isInput: Bool {
         switch self {
         case .pointer(.move, _), .sleep, .observe, .wait, .inspect, .recall, .historyPage, .apps, .display,
-             .note, .task, .title, .page, .delegate,
+             .note, .task, .title, .page, .delegate, .agent,
              .done, .answer, .unfinished, .ask, .cancel, .confirm, .hangup, .unnote,
              .mark, .drawing, .clearAnnotations: return false
         default: return true
