@@ -56,7 +56,7 @@ import Providers
         } then: { [self] in
             if !typed.isEmpty { keep(typed, for: account) }
             model.change { $0.voice = VoiceSettings(provider: service.id, model: own) }
-            if let hearing = model.hearing { model.keys.take(.init(hearing)) }
+            model.voiceWorks()
         }
     }
 
@@ -83,6 +83,9 @@ import Providers
         model.refreshVoice()
         objectWillChange.send()
     }
+
+    /// The key it shares with a model has just passed.
+    func works(_ account: ModelService) { if let problem, VoiceService.find(problem.service)?.account == account { self.problem = nil } }
 
     func canForget(_ service: VoiceService) -> Bool { service.account.map { !$0.isKnown && backend.hasKey($0) } ?? false }
 

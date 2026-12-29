@@ -16,13 +16,19 @@ struct Workbench: View {
     var actions = Actions()
 
     /// Only Home is held back. A running session has all it needs.
-    private var needed: SetupStep? { place.page == .home && !model.hasLive && !place.isSetupClosed ? place.setup ?? model.setupNeeded : nil }
+    private var isHeld: Bool { place.page == .home && !model.hasLive && !place.isSetupClosed }
+    /// Whoever has been through the setup is not sent there again because of a key.
+    private var needsFix: Bool { isHeld && model.wasSetUp && model.preferences.voice != nil && (model.setupNeeded == .model || place.isFixing) }
+    private var needed: SetupStep? { isHeld && !needsFix ? place.setup ?? model.setupNeeded : nil }
 
     var body: some View {
         bench
-            .disabled(needed != nil)
-            .accessibilityHidden(needed != nil)
-            .overlay { if let needed { SetupView(model: model, place: place, step: needed) } }
+            .disabled(needed != nil || needsFix)
+            .accessibilityHidden(needed != nil || needsFix)
+            .overlay {
+                if needsFix { FixModelView(model: model, place: place, board: model.board) }
+                else if let needed { SetupView(model: model, place: place, board: model.board, step: needed) }
+            }
             .font(Bench.body)
             .foregroundStyle(Bench.text)
             .ignoresSafeArea()

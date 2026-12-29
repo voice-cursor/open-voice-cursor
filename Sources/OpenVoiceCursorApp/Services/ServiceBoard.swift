@@ -59,23 +59,62 @@ import Providers
 
     /// Checks a key with its service and keeps it. When nothing works yet, the service's first model is taken right away.
     func connect(_ service: ModelService, key: String) async {
+        guard await take(key, for: service) else { return }
+        if service == model.draft.service { await model.verifyModel() }
+        else if !model.draft.isConnected(environment: model.environment), let first = service.models.first {
+            await use(Choice(service: service, model: .init(id: first.id, name: first.name)))
+        }
+        await list(service)
+    }
+
+    /// One press for all of it: a new key, if there is one, and then the model. Without a model it stops once the service
+    /// has said what it has. Whether the model works now.
+    @discardableResult
+    func setUp(_ service: ModelService, key: String, model id: String?) async -> Bool {
+        problem = nil
+        if !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { guard await take(key, for: service) else { return false } }
+        guard let id else {
+            await list(service)
+            return false
+        }
+        if service == model.draft.service, id == model.draft.model {
+            if model.vision != .passed { await model.verifyModel() }
+        } else { await use(Choice(service: service, model: .init(id: id, name: service.models.first { $0.id == id }?.name))) }
+        return model.vision == .passed && model.draft.service == service && model.draft.model == id
+    }
+
+    private func take(_ key: String, for service: ModelService) async -> Bool {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !key.isEmpty, !state(service).isBusy else { return }
+        guard !key.isEmpty, !state(service).isBusy else { return false }
         set(service) { ($0.isBusy, $0.problem) = (true, nil) }
         do { try await backend.checkKey(key, for: service) } catch {
             let failure = ProviderError.from(error)
-            return set(service) { ($0.isBusy, $0.problem) = (false, failure == .unauthorized ? "\(service.name) did not accept this key." : Self.words(failure)) }
+            set(service) { ($0.isBusy, $0.problem) = (false, failure == .unauthorized ? AppModel.refused(service) : Self.words(failure)) }
+            return false
         }
         backend.saveKey(key, for: service)
         model.refreshVoice()
         set(service) { ($0.isBusy, $0.isConnected, $0.models) = (false, true, nil) }
-        if service == model.draft.service {
-            model.draft.key = key
-            await model.verifyModel()
-        } else if !model.draft.isConnected(environment: model.environment), let first = service.models.first {
-            await use(Choice(service: service, model: .init(id: first.id, name: first.name)))
-        }
-        await list(service)
+        problem = nil
+        if service == model.draft.service { model.draft.key = key }
+        return true
+    }
+
+    /// A key or a model is being asked about.
+    var isChecking: Bool { trying != nil || model.vision == .checking || states.values.contains(where: \.isBusy) }
+
+    /// Why the service or the last model tried on it does not work.
+    func problem(with service: ModelService) -> String? {
+        if let own = state(service).problem ?? problem { return own }
+        guard service == model.draft.service, case .failed(let words) = model.vision else { return nil }
+        return words
+    }
+
+    /// The service has just answered with the model in use.
+    func works(_ service: ModelService) {
+        problem = nil
+        if state(service).problem != nil { set(service) { $0.problem = nil } }
+        refresh()
     }
 
     /// The only way a saved key goes. A service the user added goes with it.
@@ -150,7 +189,8 @@ import Providers
                 missed.remove(next.checkName)
                 model.use(next, grid: grid)
             case .failure(let failure):
-                missed.insert(next.checkName)
+                // A refused key or a lost connection says nothing about the model.
+                if ![.unauthorized, .network, .timeout].contains(failure) { missed.insert(next.checkName) }
                 var why = "\(choice.model.name) was not chosen. \(Self.words(failure))"
                 if case .visionCheckFailed = failure { why = "\(choice.model.name) did not find the target in the test picture, so it was not chosen." }
                 problem = why + (model.vision == .passed ? " Still using \(name(before))." : "")

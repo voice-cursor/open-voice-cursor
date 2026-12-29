@@ -170,7 +170,7 @@ import XCTest
         let backend = FakeBackend(grants: .execute)
         backend.visionError = ProviderError.unauthorized
         let model = await connectedModel(backend)
-        XCTAssertEqual(model.vision, .failed("The provider rejected the API key (401)."))
+        XCTAssertEqual(model.vision, .failed("OpenAI did not accept this key."))
         XCTAssertTrue(backend.primedModels.isEmpty)
 
         await model.startExecute()

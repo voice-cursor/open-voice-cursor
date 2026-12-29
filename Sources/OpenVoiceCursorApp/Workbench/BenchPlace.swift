@@ -16,6 +16,9 @@ import SwiftUI
     /// The user has closed the setup to look around. The next try to start anything opens it again.
     @Published var isSetupClosed = false
 
+    /// A model that stopped working is being checked with what the user has just given.
+    @Published var isFixing = false
+
     var title: String {
         switch page {
         case .home: return "Home"

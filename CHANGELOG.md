@@ -17,10 +17,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - The setup on Home can be closed to look around. Nothing starts before it is done: the next press opens it again.
+- The first step of the setup is one page: the service, its key and the model, checked with one press. A key that can also hear sets up voice.
+- A key that stops working later no longer brings back the setup. A small card asks for a new one.
+- In **Settings → Models**, a new key goes straight into the field of its service.
 
 ### Fixed
 
 - A key that is missing, wrong or was taken back stops a session before it starts, and Home says so at launch. Voice no longer switches between Listening and Reconnecting without end.
+- What was said about a refused key goes away as soon as a new one works.
 
 ## [0.2.1] - 2026-12-28
 

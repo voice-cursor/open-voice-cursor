@@ -213,27 +213,27 @@ import XCTest
         place.isSetupClosed = true
         try draw(model, place, "setup-closed")
         place.isSetupClosed = false
-        func step(_ stage: ModelStep.Stage, _ name: String) throws {
+        func step(_ service: String?, _ name: String) throws {
             for dark in [false, true] {
-                try render(SetupView(model: model, place: place, step: .model, stage: stage).font(Bench.body).foregroundStyle(Bench.text),
+                try render(SetupView(model: model, place: place, board: model.board, step: .model, choice: .init(service: service)).font(Bench.body).foregroundStyle(Bench.text),
                            size: CGSize(width: 860, height: 560), dark: dark, name: "bench-setup-\(name)-\(dark ? "dark" : "light")")
             }
         }
-        try step(.service("openai"), "openai")
-        try step(.service("anthropic"), "anthropic")
-        try step(.service("ollama"), "ollama")
-        try step(.service("lmstudio"), "lmstudio")
-        try step(.service(ModelsPage.adding), "server")
+        try step("openai", "openai")
+        try step("anthropic", "anthropic")
+        try step("ollama", "ollama")
+        try step("lmstudio", "lmstudio")
+        try step(ModelsPage.adding, "server")
         backend.visionError = ProviderError.unauthorized
         model.draft.key = "test-key"
         await model.verifyModel()
-        try step(.chosen, "failed")
+        try step(nil, "failed")
         backend.visionError = nil
         await model.verifyModel()
-        try step(.chosen, "ready")
+        try step(nil, "ready")
         func voice(_ stage: VoiceStep.Stage?, _ name: String) throws {
             for dark in [false, true] {
-                try render(SetupView(model: model, place: place, step: .voice, voiceStage: stage).font(Bench.body).foregroundStyle(Bench.text),
+                try render(SetupView(model: model, place: place, board: model.board, step: .voice, voiceStage: stage).font(Bench.body).foregroundStyle(Bench.text),
                            size: CGSize(width: 860, height: 560), dark: dark, name: "bench-voice-\(name)-\(dark ? "dark" : "light")")
             }
         }
@@ -263,6 +263,23 @@ import XCTest
         place.setup = .access
         try draw(model, place, "setup-allowed")
         XCTAssertFalse(backend.permissionCalls.contains { $0.1 }, "drawing asks for nothing")
+    }
+
+    func testDrawsTheCardForAKeyThatStoppedWorking() async throws {
+        let backend = FakeBackend(grants: .executeAndTalk), place = BenchPlace()
+        _ = await connectedModel(backend)
+        let model = AppModel(backend: backend)
+        model.loadSavedKey()
+        await model.refreshPermissions()
+        backend.validKeys = []
+        await model.checkKeys()
+        try draw(model, place, "fix-key")
+        place.show(.models)
+        try draw(model, place, "settings-refused")
+        model.forgetKey()
+        place.page = .home
+        try draw(model, place, "fix-missing")
+        XCTAssertNil(place.setup, "the setup is not walked through again")
     }
 
     func testWithoutTheMicrophoneTheSessionOpensForTyping() async {

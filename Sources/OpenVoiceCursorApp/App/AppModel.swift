@@ -32,6 +32,10 @@ import Providers
     @Published private(set) var isCheckingKey = false
     /// Why the last press did not start a session.
     @Published private(set) var missing: Missing?
+    /// The service said no to the key itself, so trying again does not help.
+    @Published private(set) var isKeyRefused = false
+    /// The user has been through the setup before. What stops working later is asked for by itself.
+    private(set) var wasSetUp: Bool
     /// Hands-free lost its connection and is being opened again. Nothing is heard meanwhile.
     @Published private(set) var reconnecting = false
     /// Records subsequent tasks locally while turned on. Stays as the user left it, off until then.
@@ -85,6 +89,7 @@ import Providers
         self.backend = backend
         let preferences = backend.preferences
         self.preferences = preferences
+        wasSetUp = backend.checkedModel != nil && preferences.voice != nil
         updates = UpdateCheck(installed: version) { try await backend.latestRelease() }
         preferencesProblem = backend.preferencesProblem
         draft = ProviderDraft(service: preferences.service, model: preferences.model, effort: preferences.effort)
@@ -252,6 +257,10 @@ import Providers
         // The check does not use the effort, so its result still counts and is not paid for twice. One under way is dropped.
         let effortOnly = draft.key == old.key && draft.model == old.model && draft.service == old.service
         if !effortOnly || vision == .checking { vision = .unchecked }
+        if !effortOnly {
+            isKeyRefused = false
+            if missing == .model { (missing, notice) = (nil, nil) }
+        }
         guard mode == .live else { return }
         endSession()
         notice = (effortOnly ? "The reasoning effort changed" : "The key or model changed") + ", so the session ended. "
@@ -271,20 +280,21 @@ import Providers
         case .success(let config):
             vision = .checking
             let outcome: Vision
-            var found = PictureGrid.pixels
+            var found = PictureGrid.pixels, isRefused = false
             do {
                 found = try await backend.checkVision(config)
                 outcome = .passed
             } catch {
-                outcome = .failed("\(Self.describe(error)).")
+                isRefused = ProviderError.from(error) == .unauthorized
+                outcome = .failed(isRefused ? Self.refused(config.service) : "\(Self.describe(error)).")
             }
             guard check == visionCheck else { return }
-            vision = outcome
+            (vision, isKeyRefused) = (outcome, isRefused)
             if outcome == .passed {
                 // Only a pasted key that works is kept; one from the launch environment stays there.
                 grid = found
                 remember()
-                if let key = config.apiKey { keys.take(.init(config.service, key: key)) }
+                modelWorks()
                 if current == generation { warmUp() }
             } else if mode == .live {
                 endSession()
@@ -302,11 +312,30 @@ import Providers
         (backend.checkedModel, backend.checkedGrid) = (draft.checkName, grid)
     }
 
+    static func refused(_ service: ModelService) -> String { "\(service.name) did not accept this key." }
+
+    /// Nothing said about the key or the model before is true any more.
+    private func modelWorks() {
+        if let key = draft.resolvedKey(environment: environment) { keys.take(.init(draft.service, key: key)) }
+        if missing == .model { (missing, notice) = (nil, nil) }
+        board.works(draft.service)
+        voices.works(draft.service)
+    }
+
+    /// The voice model was tried and took its key.
+    func voiceWorks() {
+        if let hearing { keys.take(.init(hearing)) }
+        if missing == .voice { (missing, notice) = (nil, nil) }
+    }
+
+    func finishSetup() { wasSetUp = true }
+
     /// Takes over a model that has just passed its check. A session on the old one ends.
     func use(_ next: ProviderDraft, grid: PictureGrid) {
         draft = next
         (self.grid, vision) = (grid, .passed)
         remember()
+        modelWorks()
         warmUp()
     }
 
@@ -379,8 +408,8 @@ import Providers
         guard draft == self.draft else { return (nil, "The key or model changed. Start again.") }
         switch model {
         case .unauthorized:
-            let words = "\(draft.service.name) did not accept this key."
-            vision = .failed(words)
+            let words = Self.refused(draft.service)
+            (vision, isKeyRefused) = (.failed(words), true)
             return (.model, words)
         case .network, .timeout, .unreachable, .streamEnded: return (nil, "\(draft.service.name) could not be reached. Check your connection, then try again.")
         default: break
@@ -458,6 +487,7 @@ import Providers
             }
             live = run
             starting = false
+            wasSetUp = true
             return true
         } catch {
             guard current == generation else { return false }
