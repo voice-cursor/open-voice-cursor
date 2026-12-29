@@ -34,12 +34,7 @@ public final class OpenAIRecognizer: Recognizer, @unchecked Sendable {
             let event = try? JSONDecoder().decode(Event.self, from: Data(try await socket.receive().utf8))
             if event?.type == "session.updated" { return }
             guard event?.type == "error" else { continue }
-            switch event?.error?.code {
-            case "model_not_found": throw ProviderError.modelNotFound
-            case "insufficient_quota": throw ProviderError.quotaExceeded
-            case "invalid_api_key": throw ProviderError.unauthorized
-            default: throw ProviderError.invalidResponse("The service did not accept the model.")
-            }
+            throw Self.refusal(event?.error?.code) ?? .invalidResponse("The service did not accept the model.")
         }
     }
 
@@ -51,9 +46,22 @@ public final class OpenAIRecognizer: Recognizer, @unchecked Sendable {
     public func endUtterance() async throws { try await socket.send(TranscriptionProtocol.commit) }
     public func news() async throws -> [RecognizerEvent] {
         try await setUp()
-        return Self.read(try await socket.receive())
+        let message = try await socket.receive()
+        // The service can take the connection first and refuse the key on it.
+        if let event = try? JSONDecoder().decode(Event.self, from: Data(message.utf8)), event.type == "error", let refusal = Self.refusal(event.error?.code) { throw refusal }
+        return Self.read(message)
     }
     public func close() { socket.close() }
+
+    /// An error that ends the connection for good. Others are about one message.
+    private static func refusal(_ code: String?) -> ProviderError? {
+        switch code {
+        case "model_not_found": .modelNotFound
+        case "insufficient_quota": .quotaExceeded
+        case "invalid_api_key": .unauthorized
+        default: nil
+        }
+    }
 
     static func read(_ message: String) -> [RecognizerEvent] {
         guard let event = try? JSONDecoder().decode(Event.self, from: Data(message.utf8)), let item = event.item_id,

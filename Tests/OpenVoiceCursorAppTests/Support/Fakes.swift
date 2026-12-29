@@ -103,7 +103,11 @@ extension [Permission: Bool] {
     func hasKey(_ service: ModelService) -> Bool { keychains[KeyStore.account(service)] != nil }
     /// Keys a service takes. Nil takes any.
     var validKeys: Set<String>?
+    private(set) var keyChecks = 0
+    var keyError: Error?
     func checkKey(_ key: String, for service: ModelService) async throws {
+        keyChecks += 1
+        if let keyError { throw keyError }
         if let validKeys, !validKeys.contains(key) { throw ProviderError.unauthorized }
     }
     /// What each service has, by id. One that is not here does not answer.

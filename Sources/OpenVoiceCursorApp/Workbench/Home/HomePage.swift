@@ -10,16 +10,19 @@ struct HomePage: View {
 
     private var canSend: Bool { !model.opening && !place.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// Only a voice model is missing. While more is, the button stays on and leads to the setup.
+    private var isMute: Bool { !model.canSpeak && model.setupNeeded == nil }
+
     var body: some View {
         VStack(spacing: 22) {
             VikiCloudView(mood: .resting, size: 76)
             Text("What should I do on this Mac?").font(.system(size: 22, weight: .semibold)).accessibilityAddTraits(.isHeader)
             if model.hasLive { running } else {
-                VoiceButton(words: model.opening ? (model.vision == .checking ? "Checking your key…" : "Starting…") : "Tap to start with voice", isOff: !model.canSpeak,
+                VoiceButton(words: model.opening ? (model.vision == .checking || model.isCheckingKey ? "Checking your key…" : "Starting…") : "Tap to start with voice", isOff: isMute,
                             action: actions.voice)
-                    .disabled(model.opening || !model.canSpeak)
-                    .help(model.canSpeak ? "" : AppModel.needsVoice)
-                if !model.canSpeak {
+                    .disabled(model.opening || isMute)
+                    .help(isMute ? AppModel.needsVoice : "")
+                if isMute {
                     HStack(spacing: 6) {
                         Text("Set up a voice model to talk.").foregroundStyle(Bench.muted)
                         Button("Set Up Voice") { place.show(.voice) }.buttonStyle(.link)

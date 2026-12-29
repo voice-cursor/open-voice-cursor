@@ -17,6 +17,8 @@ import Providers
     private var closing: Task<Void, Never>?
     /// Hands-free that was lost, on its way back.
     private var reopening: Task<Void, Never>?
+    /// How often in a row hands-free was lost before its service had answered.
+    private var losses = 0
     private var closed = false
 
     static func make(_ request: LiveRequest, callbacks: LiveCallbacks) async throws -> EngineRun {
@@ -92,30 +94,38 @@ import Providers
     func startVoice(_ hearing: Hearing, onStatus: @escaping @Sendable (VoiceStatus) -> Void) async throws {
         stopVoice()
         guard !closed else { throw CancellationError() }
-        self.hearing = hearing
+        (self.hearing, losses) = (hearing, 0)
         try openHandsFree(onStatus)
         session.isVoiceOn = true
         onStatus(.listening)
     }
 
     private func openHandsFree(_ onStatus: @escaping @Sendable (VoiceStatus) -> Void) throws {
-        handsFree = try listen(onStatus: { [weak self] status in
-            if status == .failed { self?.reopen(onStatus) } else { onStatus(status) }
-        })
+        handsFree = try listen(onStatus: onStatus, onLoss: { [weak self] why, hadAnswered in self?.lost(why, hadAnswered, onStatus) })
     }
 
     /// The connection to the recognizer or the microphone dropped. It is opened again, a few times with a growing pause,
-    /// before the session goes on without a voice.
-    private func reopen(_ onStatus: @escaping @Sendable (VoiceStatus) -> Void) {
+    /// before the session goes on without a voice. A key that is refused stays refused.
+    private func lost(_ why: ProviderError?, _ hadAnswered: Bool, _ onStatus: @escaping @Sendable (VoiceStatus) -> Void) {
         handsFree = nil
+        reopening?.cancel()
         guard !closed else { return }
+        if let why, [.unauthorized, .forbidden, .modelNotFound, .quotaExceeded].contains(why) {
+            session.isVoiceOn = false
+            return onStatus(.refused)
+        }
+        if hadAnswered { losses = 0 }
         onStatus(.reconnecting)
         reopening = Task { [weak self] in
-            for attempt in 1...5 {
-                try? await Task.sleep(for: .milliseconds(400 * attempt))
-                guard let self, !Task.isCancelled, !closed else { return }
+            while let self, losses < 5 {
+                losses += 1
+                try? await Task.sleep(for: .milliseconds(400 * losses))
+                guard !Task.isCancelled, !closed else { return }
                 guard Permissions.mayUseMicrophone else { break }
-                if (try? openHandsFree(onStatus)) != nil { return onStatus(.listening) }
+                guard (try? openHandsFree(onStatus)) != nil else { continue }
+                // The service answers only now. One that drops the line at once is not shown as listening.
+                try? await Task.sleep(for: .seconds(1))
+                return Task.isCancelled ? () : onStatus(.listening)
             }
             guard !Task.isCancelled else { return }
             self?.session.isVoiceOn = false
@@ -133,7 +143,8 @@ import Providers
         closing = Task { await open.close() }
     }
 
-    private func listen(onStatus: @escaping @MainActor (VoiceStatus) -> Void) throws -> EngineSession.OpenMicrophone {
+    private func listen(onStatus: @escaping @MainActor (VoiceStatus) -> Void,
+                        onLoss: @escaping @MainActor (ProviderError?, _ hadAnswered: Bool) -> Void) throws -> EngineSession.OpenMicrophone {
         guard let hearing else { throw ProviderError.missingKey }
         let level = callbacks.onAudioLevel
         return try session.listen(connect: { try hearing.recognizer(SpeechHints.recognizer()) }, onLevel: { level(min(1, $0)) }, onVoice: { voice in
@@ -142,7 +153,7 @@ import Providers
             case .speaking: onStatus(.speaking)
             case .transcribing: onStatus(.transcribing)
             case .unheard: onStatus(.unheard)
-            case .failed: onStatus(.failed)
+            case .failed(let why, let hadAnswered): onLoss(why, hadAnswered)
             }
         })
     }

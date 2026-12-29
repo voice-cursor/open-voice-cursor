@@ -15,7 +15,8 @@ enum SetupStep: Int, CaseIterable, Identifiable {
     }
 }
 
-/// Stands over Home until there is a model to work with and the Mac lets it work. It has no way around it.
+/// Stands over Home until there is a model to work with and the Mac lets it work. The user can close it, but nothing
+/// starts before it is done.
 struct SetupView: View {
     @ObservedObject var model: AppModel
     @ObservedObject var place: BenchPlace
@@ -96,8 +97,20 @@ struct SetupView: View {
                 .accessibilityAddTraits(entry == step ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 28)
+        .padding(.leading, 28)
+        .padding(.trailing, 60)
         .frame(height: 56)
+        .overlay(alignment: .trailing) {
+            Button { place.isSetupClosed = true } label: {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Bench.muted)
+                    .frame(width: 28, height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .help("Close")
+            .accessibilityLabel("Close")
+            .padding(.trailing, 16)
+        }
     }
 
     // MARK: On to the next

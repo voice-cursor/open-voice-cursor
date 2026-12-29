@@ -108,12 +108,22 @@ struct EngineEarTests {
         #expect(desk.log.filter { $0 == "failure" }.count == 1)
         #expect(desk.source.stopped)
     }
+
+    @Test func aKeyRefusedAfterConnectingIsNamed() async throws {
+        let desk = try EarDesk()
+        desk.socket.say(#"{"type":"error","error":{"code":"invalid_api_key"}}"#)
+        await desk.until { desk.log.contains("failure") }
+        #expect(desk.reason == .unauthorized)
+        #expect(!desk.hadAnswered)
+    }
 }
 
 final class EarDesk {
     static let voice = tone(seconds: 0.2, 1400), silence = tone(seconds: 0.4, 0)
     let source = FakeSource(), socket = FakeSocket()
     private(set) var log: [String] = []
+    private(set) var reason: ProviderError?
+    private(set) var hadAnswered = false
     let ear: EngineEar
 
     init() throws {
@@ -125,7 +135,7 @@ final class EarDesk {
         ear.onCommand = { [unowned self] in log.append("command " + $0) }
         ear.onBargeIn = { [unowned self] in log.append("barge") }
         ear.onIncomplete = { [unowned self] in log.append("incomplete") }
-        ear.onFailure = { [unowned self] in log.append("failure") }
+        ear.onFailure = { [unowned self] in (reason, hadAnswered) = ($0, $1); log.append("failure") }
         try ear.start()
     }
 
@@ -164,6 +174,7 @@ nonisolated final class FakeSocket: TranscriptionSocket, @unchecked Sendable {
         for try await text in incoming.stream { return text }
         throw URLError(.networkConnectionLost)
     }
+    func say(_ text: String) { incoming.continuation.yield(text) }
     func drop() { incoming.continuation.finish(throwing: URLError(.networkConnectionLost)) }
     func close() {
         lock.withLock { over = true }

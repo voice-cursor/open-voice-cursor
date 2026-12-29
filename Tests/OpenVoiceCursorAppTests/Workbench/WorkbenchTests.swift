@@ -120,6 +120,15 @@ import XCTest
         XCTAssertEqual(backend.runs[0].submits, ["Open Notes"])
     }
 
+    func testTheSetupCanBeClosedAndTheNextPressOpensItAgain() async {
+        let backend = FakeBackend(grants: .executeAndTalk), model = AppModel(backend: backend), delegate = makeDelegate(model)
+        delegate.place.isSetupClosed = true
+        await delegate.start(.voice)
+        XCTAssertFalse(delegate.place.isSetupClosed)
+        XCTAssertFalse(model.hasLive)
+        XCTAssertEqual(delegate.place.page, .home)
+    }
+
     func testAModelThatFailedOrWasNeverCheckedOnThisMacKeepsTheSetupOpen() async {
         let backend = FakeBackend(grants: .execute), model = AppModel(backend: backend)
         await model.refreshPermissions()
@@ -201,6 +210,9 @@ import XCTest
         await model.lookForKey()
         await model.board.lookForServers()
         try draw(model, place, "setup-pick")
+        place.isSetupClosed = true
+        try draw(model, place, "setup-closed")
+        place.isSetupClosed = false
         func step(_ stage: ModelStep.Stage, _ name: String) throws {
             for dark in [false, true] {
                 try render(SetupView(model: model, place: place, step: .model, stage: stage).font(Bench.body).foregroundStyle(Bench.text),

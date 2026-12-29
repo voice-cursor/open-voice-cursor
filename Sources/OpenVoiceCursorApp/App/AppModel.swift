@@ -28,6 +28,8 @@ import Providers
     @Published private(set) var starting = false
     /// From the press that asks for a session until it runs or does not. Includes the checks before it.
     @Published private(set) var opening = false
+    /// The services are being asked whether they take their keys, and a start waits for it.
+    @Published private(set) var isCheckingKey = false
     /// Why the last press did not start a session.
     @Published private(set) var missing: Missing?
     /// Hands-free lost its connection and is being opened again. Nothing is heard meanwhile.
@@ -47,6 +49,7 @@ import Providers
     /// The user's shell exports a key they have not chosen yet.
     @Published private(set) var foundKey = false
     private var shellKey: String?
+    let keys = KeyCheck()
     /// The coding agents' open sessions when they were last looked for. Nil until then.
     @Published private(set) var agentSessions: (sessions: [OpenSession], problems: [String])?
     let history = TaskHistory()
@@ -163,8 +166,8 @@ import Providers
         let saved = backend.savedKey(draft.service)
         guard saved != nil || !draft.service.needsKey else { return }
         draft.key = saved ?? ""
-        // A key is only saved once it has passed, so the same model needs no second check. A key that was taken back since
-        // is refused when the session connects.
+        // A key is only saved once it has passed, so the same model needs no second check. `checkKeys` sees to one that was taken
+        // back since.
         if backend.checkedModel == draft.checkName {
             grid = backend.checkedGrid
             vision = .passed
@@ -281,6 +284,7 @@ import Providers
                 // Only a pasted key that works is kept; one from the launch environment stays there.
                 grid = found
                 remember()
+                if let key = config.apiKey { keys.take(.init(config.service, key: key)) }
                 if current == generation { warmUp() }
             } else if mode == .live {
                 endSession()
@@ -335,6 +339,13 @@ import Providers
             missing = .model
             return false
         }
+        isCheckingKey = true
+        let problem = await keyProblem(voice: input == .voice)
+        isCheckingKey = false
+        if let problem {
+            (missing, notice) = (problem.missing, problem.words)
+            return false
+        }
         // Asked for while the window is still in front. Without it the session opens for typing.
         var hears = false
         if input == .voice {
@@ -348,6 +359,48 @@ import Providers
         backend.lastWasTyping = input == .typing
         if hears { await toggleTalk() } else if input == .voice { notice = "Microphone access is off. You can still type a request." }
         return hasLive
+    }
+
+    /// Asks at launch whether the saved keys still work, so that Home can say so before the user starts anything.
+    func checkKeys() async {
+        guard !hasLive, vision == .passed, let problem = await keyProblem(voice: canSpeak) else { return }
+        // Without a connection there is nothing to say yet: the next start asks again.
+        guard !hasLive, !opening, problem.missing != nil, notice == nil else { return }
+        (missing, notice) = (problem.missing, problem.words)
+    }
+
+    /// Why a session could not work with the keys there are. Nothing missing means that a service could not be reached.
+    /// Costs nothing. A service that is busy or has trouble of its own is no reason to hold the user back.
+    private func keyProblem(voice: Bool) async -> (missing: Missing?, words: String)? {
+        let draft = draft, hearing = voice ? hearing : nil
+        async let first = modelKeyProblem(draft)
+        async let second = voiceProblem(hearing)
+        let (model, ear) = await (first, second)
+        guard draft == self.draft else { return (nil, "The key or model changed. Start again.") }
+        switch model {
+        case .unauthorized:
+            let words = "\(draft.service.name) did not accept this key."
+            vision = .failed(words)
+            return (.model, words)
+        case .network, .timeout, .unreachable, .streamEnded: return (nil, "\(draft.service.name) could not be reached. Check your connection, then try again.")
+        default: break
+        }
+        guard let ear, let service = hearing?.service else { return nil }
+        switch ear {
+        case .rateLimited, .server: return nil
+        case .network, .timeout, .cancelled, .streamEnded: return (nil, "\(service.name) could not be reached. Check your connection, then try again.")
+        default: return (.voice, VoiceBoard.words(ear, service))
+        }
+    }
+
+    private func modelKeyProblem(_ draft: ProviderDraft) async -> ProviderError? {
+        guard draft.service.needsKey, let key = draft.resolvedKey(environment: environment) else { return nil }
+        return await keys.problem(with: .init(draft.service, key: key)) { [backend] in try await backend.checkKey(key, for: draft.service) }
+    }
+
+    private func voiceProblem(_ hearing: Hearing?) async -> ProviderError? {
+        guard let hearing, hearing.service != .mac else { return nil }
+        return await keys.problem(with: .init(hearing)) { [backend] in try await backend.checkVoice(hearing) }
     }
 
     /// What the shortcut opens.
@@ -663,6 +716,17 @@ import Providers
             audioLevel = 0
             hud.voice(listening: false)
             notice = "Voice stopped. You can type instead."
+        case .refused:
+            keys.forget()
+            voidTalk()
+            let session = generation
+            Task {
+                let problem = await keyProblem(voice: true)
+                guard session == generation else { return }
+                // The model cannot work with this key either.
+                if problem?.missing == .model { ended(problem?.words, generation: session) } else { notice = (problem?.words ?? "Voice stopped.") + " You can still type." }
+                missing = problem?.missing
+            }
         case .reconnecting:
             handsFreeVoice = .idle
             syncVoiceActivity()
@@ -684,6 +748,8 @@ import Providers
     /// ends, with the microphone and whatever still waits to start, so nothing can work on the last picture.
     func ended(_ reason: String?, generation: Int) {
         guard generation == self.generation, mode == .live else { return }
+        // It may have been the key, so the next start asks about it.
+        keys.forget()
         endSession()
         guard let reason else { return }
         hud.fail(reason)

@@ -13,6 +13,8 @@ import SwiftUI
     @Published var search = ""
     /// The step of the setup that is open. It stays until the user presses its last button.
     @Published var setup: SetupStep?
+    /// The user has closed the setup to look around. The next try to start anything opens it again.
+    @Published var isSetupClosed = false
 
     var title: String {
         switch page {

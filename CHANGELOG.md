@@ -14,6 +14,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Run Again** on a task starts it once more with the same words.
 - A failed task says why in the list, too.
 
+### Changed
+
+- The setup on Home can be closed to look around. Nothing starts before it is done: the next press opens it again.
+
+### Fixed
+
+- A key that is missing, wrong or was taken back stops a session before it starts, and Home says so at launch. Voice no longer switches between Listening and Reconnecting without end.
+
 ## [0.2.1] - 2026-12-28
 
 ### Fixed

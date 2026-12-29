@@ -56,6 +56,7 @@ import Providers
         } then: { [self] in
             if !typed.isEmpty { keep(typed, for: account) }
             model.change { $0.voice = VoiceSettings(provider: service.id, model: own) }
+            if let hearing = model.hearing { model.keys.take(.init(hearing)) }
         }
     }
 
@@ -111,7 +112,7 @@ import Providers
         model.refreshVoice()
     }
 
-    private static func words(_ failure: ProviderError, _ service: VoiceService) -> String {
+    static func words(_ failure: ProviderError, _ service: VoiceService) -> String {
         switch failure {
         case .unauthorized: return "\(service.name) did not accept this key."
         case .forbidden, .modelNotFound, .badRequest: return "\(service.name) does not let this key use \(service.model)."

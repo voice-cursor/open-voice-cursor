@@ -16,7 +16,7 @@ struct Workbench: View {
     var actions = Actions()
 
     /// Only Home is held back. A running session has all it needs.
-    private var needed: SetupStep? { place.page == .home && !model.hasLive ? place.setup ?? model.setupNeeded : nil }
+    private var needed: SetupStep? { place.page == .home && !model.hasLive && !place.isSetupClosed ? place.setup ?? model.setupNeeded : nil }
 
     var body: some View {
         bench
@@ -27,6 +27,7 @@ struct Workbench: View {
             .foregroundStyle(Bench.text)
             .ignoresSafeArea()
             .onChange(of: needed, initial: true) { if place.setup != needed { place.setup = needed } }
+            .onChange(of: model.setupNeeded) { if model.setupNeeded == nil { place.isSetupClosed = false } }
             .frame(minWidth: 860, minHeight: 560)
             .task { await model.refreshPermissions() }
     }
