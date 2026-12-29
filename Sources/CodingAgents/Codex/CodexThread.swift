@@ -26,9 +26,17 @@ enum CodexThread {
         let entries = turn["items"].array.compactMap(entry)
         switch turn["status"].string {
         case "failed": return entries + [AgentEntry(speaker: .status, text: "This turn failed. " + (turn["error"]["message"].string ?? ""))]
-        case "interrupted": return entries + [AgentEntry(speaker: .status, text: "This turn was stopped.")]
+        case "interrupted" where !turn["completedAt"].isMissing: return entries + [AgentEntry(speaker: .status, text: "This turn was stopped.")]
         default: return entries
         }
+    }
+
+    /// To a second server, work that goes on in another program looks interrupted, but without an end. So does work that was cut off
+    /// when an earlier program quit, and that began before the one that has the session open now.
+    static func isUnderWay(_ turn: JSON, holderStarted: Double?) -> Bool {
+        if turn["status"].string == "inProgress" { return true }
+        guard turn["status"].string == "interrupted", turn["completedAt"].isMissing, let start = turn["startedAt"].number else { return false }
+        return start >= (holderStarted ?? 0)
     }
 
     private static func entry(_ item: JSON) -> AgentEntry? {

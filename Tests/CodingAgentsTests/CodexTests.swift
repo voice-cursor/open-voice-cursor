@@ -40,6 +40,17 @@ struct CodexTests {
         #expect(!CodexThread.carries("Fix", since: 100, turn))
     }
 
+    @Test func knowsWorkThatGoesOnInAnotherProgram() {
+        func turn(_ rest: String) -> JSON { JSON(text: #"{"startedAt":100,"items":[],"# + rest + "}") }
+        #expect(CodexThread.isUnderWay(turn(#""status":"inProgress""#), holderStarted: nil))
+        let open = turn(#""status":"interrupted","completedAt":null"#)
+        #expect(CodexThread.isUnderWay(open, holderStarted: 90))
+        #expect(!CodexThread.isUnderWay(open, holderStarted: 200), "cut off when an earlier program quit")
+        #expect(CodexThread.entries(open).isEmpty)
+        #expect(!CodexThread.isUnderWay(turn(#""status":"interrupted","completedAt":110"#), holderStarted: 90), "the user stopped it")
+        #expect(!CodexThread.isUnderWay(turn(#""status":"completed","completedAt":110"#), holderStarted: 90))
+    }
+
     @Test func findsWhoHasASessionOpen() {
         let listing = "p21612\nf37\nn/h/thread-writer-locks/t1.lock\np45855\nf33\nn/h/thread-writer-locks/t2.lock\nn/h/thread-writer-locks/.tmp.lock\n"
         #expect(CodexThread.holders(listing) == ["t1": 21_612, "t2": 45_855])

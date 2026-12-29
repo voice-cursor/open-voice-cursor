@@ -33,6 +33,7 @@
 
 ## What’s new
 
+- **Dec 29 · v0.3.0: [your coding agents](docs/setup.md#coding-agents).** Ask what your Codex, Claude Code and Orca sessions are doing and tell them what to do next, by voice or on the Agents page.
 - **Dec 28 · v0.2.0: new engine and window.** It starts while you are still speaking, and models, voice, tasks and settings are in one place.
 - **Dec 23 · [Cost of each task](docs/setup.md#tasks) and [Claude support](docs/setup.md#claude).**
 - **Dec 18 · [Local models](docs/setup.md#local-models).**
