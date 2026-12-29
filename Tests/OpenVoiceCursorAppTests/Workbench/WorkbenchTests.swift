@@ -1,4 +1,5 @@
 import AppKit
+import CodingAgents
 import Providers
 import SwiftUI
 import XCTest
@@ -359,8 +360,19 @@ import XCTest
         place.page = .tool(Tool.agents.id)
         XCTAssertEqual(Tool.agents.state(model.preferences), .off, "the user turns it on")
         try draw(model, place, "tool-agents")
+        await model.lookForAgentSessions()
+        XCTAssertNil(model.agentSessions, "nothing is looked for while it is off")
         model.change { $0.codingAgents = true }
         XCTAssertEqual(Tool.agents.state(model.preferences), .on)
+        await model.lookForAgentSessions()
+        try draw(model, place, "tool-agents-none")
+        backend.agents = ([
+            OpenSession(id: "codex:1", title: "Fix the login test", folder: "~/code/web", place: "Codex in a terminal", state: .working),
+            OpenSession(id: "claude:2", title: "Move billing to the new API", folder: "~/code/billing", place: "Claude Code in a terminal", state: .needsApproval),
+            OpenSession(id: "codex:3", title: "Clean up old jobs", folder: "~/code/jobs", place: "Codex in ChatGPT", state: .idle),
+        ], [])
+        await model.lookForAgentSessions()
+        XCTAssertEqual(model.agentSessions?.sessions.count, 3)
         try draw(model, place, "tool-agents-on")
         model.change { $0.codingAgents = false }
         place.page = .home

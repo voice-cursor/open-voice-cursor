@@ -9,7 +9,7 @@ let package = Package(
     ],
     targets: [
         // The app: windows, settings, permissions and the life of a session.
-        .executableTarget(name: "OpenVoiceCursorApp", dependencies: ["LiveEngine", "MacDesktop", "Providers"]),
+        .executableTarget(name: "OpenVoiceCursorApp", dependencies: ["CodingAgents", "LiveEngine", "MacDesktop", "Providers"]),
         // A live session: pictures, the model's connection, the microphone's words and real input.
         .target(name: "LiveEngine", dependencies: ["CodingAgents", "LiveExecution", "Providers"],
                 swiftSettings: [.defaultIsolation(MainActor.self)]),
@@ -22,7 +22,7 @@ let package = Package(
         // macOS permissions, and whether macOS still lets the app see the user's input.
         .target(name: "MacDesktop"),
 
-        .testTarget(name: "OpenVoiceCursorAppTests", dependencies: ["OpenVoiceCursorApp", "LiveEngine", "Providers"]),
+        .testTarget(name: "OpenVoiceCursorAppTests", dependencies: ["OpenVoiceCursorApp", "CodingAgents", "LiveEngine", "Providers"]),
         .testTarget(name: "LiveEngineTests", dependencies: ["CodingAgents", "LiveEngine", "LiveExecution", "Providers"],
                     swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "CodingAgentsTests", dependencies: ["CodingAgents"]),

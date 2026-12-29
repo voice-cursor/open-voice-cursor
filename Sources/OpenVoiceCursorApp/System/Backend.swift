@@ -1,3 +1,4 @@
+import CodingAgents
 import Foundation
 import MacDesktop
 import Providers
@@ -49,5 +50,7 @@ import Providers
     func shellKey() async -> String?
     func saveKey(_ key: String, for service: ModelService)
     func deleteKey(_ service: ModelService)
+    /// The Codex and Claude Code sessions that are open on this Mac, and why some may be missing.
+    func openAgents() async -> (sessions: [OpenSession], problems: [String])
     func latestRelease() async throws -> Release
 }

@@ -11,6 +11,7 @@ flowchart TD
     App --> Providers["Providers<br/>model and voice services"]
     Engine --> Logic["LiveExecution<br/>pure logic"]
     Engine --> Providers
+    App --> Agents
     Engine --> Agents["CodingAgents<br/>Codex and Claude Code sessions"]
 ```
 
@@ -19,7 +20,7 @@ flowchart TD
 | `OpenVoiceCursorApp` | The window, Viki, settings, keys, the list of tasks, and the start and end of a session | Send input or talk to a model during a task |
 | `LiveEngine` | Runs a session: screen, model connection, input, speech, drawings. `EngineSession` is the way in | Know about the app's windows or settings file |
 | `LiveExecution` | What a session decides without the operating system: commands, words heard, tasks, recovery | Import AppKit or use the network |
-| `CodingAgents` | Lists, reads, writes, starts and stops Codex and Claude Code sessions. `AgentDesk` is the way in | Use the screen or input, answer an approval, delete a conversation |
+| `CodingAgents` | Lists, reads, writes, starts and stops Codex and Claude Code sessions. `AgentDesk` is the way in for a live session, `CodingAgents.open` for the list in the app | Use the screen or input, answer an approval, delete a conversation |
 | `Providers` | Model and voice services: addresses, protocols, keys in requests, checks | Know what a task is |
 | `MacDesktop` | macOS permissions, and whether macOS still lets the app see the user's input | Send input |
 

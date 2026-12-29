@@ -1,3 +1,4 @@
+import CodingAgents
 import CoreGraphics
 import Foundation
 import Providers
@@ -134,6 +135,9 @@ extension [Permission: Bool] {
     }
     var release: Release?
     private(set) var releaseCalls = 0
+    var agents: (sessions: [OpenSession], problems: [String]) = ([], [])
+    func openAgents() async -> (sessions: [OpenSession], problems: [String]) { agents }
+
     func latestRelease() async throws -> Release {
         releaseCalls += 1
         guard let release else { throw ProviderError.network }

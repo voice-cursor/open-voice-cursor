@@ -52,4 +52,12 @@ struct AgentRulesTests {
         #expect(throws: AgentFailure.self) { try CodingAgents.folder("/nonexistent/app") }
         #expect(try CodingAgents.folder("/tmp").path == "/tmp")
     }
+
+    @Test func theUserSeesOnlyWhatIsOpen() throws {
+        var session = AgentSession(app: .codex, id: "0199-abc", title: "Use sk-abcdefghijklmnop", folder: NSHomeDirectory() + "/code", status: .waitingForApproval, host: .service, started: Date())
+        let shown = try #require(OpenSession(session))
+        #expect(shown == OpenSession(id: "codex:0199-abc", title: "Use [hidden]", folder: "~/code", place: "Codex in a terminal", state: .needsApproval))
+        session.status = .closed
+        #expect(OpenSession(session) == nil)
+    }
 }

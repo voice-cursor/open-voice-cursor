@@ -139,7 +139,7 @@ Passing is not the same as finishing a task. With version 0.2.0 `qwen3-vl:8b-ins
 
 ## Coding agents
 
-Turn on **Tools → Coding Agents** and open Codex or Claude Code as you always do. Then ask, for example:
+Turn on **Tools → Coding Agents** and open Codex or Claude Code as you always do. The page lists the sessions that are open on this Mac and what each one is doing. Then ask, for example:
 
 - “What are my agents doing?”
 - “Tell the Claude in the billing project to run the tests before it commits.”

@@ -1,4 +1,5 @@
 import AppKit
+import CodingAgents
 import Providers
 
 /// App state. A session starts only on the user's own press, on the voice button, by sending a request or with the shortcut,
@@ -46,6 +47,8 @@ import Providers
     /// The user's shell exports a key they have not chosen yet.
     @Published private(set) var foundKey = false
     private var shellKey: String?
+    /// The coding agents' open sessions when they were last looked for. Nil until then.
+    @Published private(set) var agentSessions: (sessions: [OpenSession], problems: [String])?
     let history = TaskHistory()
     let updates: UpdateCheck
 
@@ -103,6 +106,12 @@ import Providers
         live?.apply(next)
         // The connection that is held ready carries the instructions.
         if hasNewInstructions { warmUp() }
+    }
+
+    func lookForAgentSessions() async {
+        guard preferences.codingAgents else { return }
+        let found = await backend.openAgents()
+        if agentSessions.map({ $0 != found }) ?? true { agentSessions = found }
     }
 
     /// Takes over the settings file after an editor or the JSON page saved it.

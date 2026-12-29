@@ -6,6 +6,7 @@ struct ToolPage: View {
     let tool: Tool
     @ObservedObject var model: AppModel
     @ObservedObject var place: BenchPlace
+    @State private var isAboutOpen = false
 
     var body: some View {
         ScrollView {
@@ -14,17 +15,44 @@ struct ToolPage: View {
                     .buttonStyle(.plain).foregroundStyle(Bench.muted)
                     .accessibilityLabel("Back to Tools")
                 header
-                facts
-                section("About") { Text(tool.about).lineSpacing(3) }
-                section("What it adds") { abilities }
-                section("How to set it up") { steps }
-                section("What it can access") { Text(tool.access).lineSpacing(3) }
+                if tool.id == Tool.agents.id {
+                    AgentSessions(model: model)
+                    more
+                    if isAboutOpen { about }
+                } else {
+                    facts
+                    about
+                }
             }
             .padding(.horizontal, 32)
             .padding(.vertical, 24)
             .frame(maxWidth: 784, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// A tool in daily use shows what it is doing first, and what it is on request.
+    private var more: some View {
+        Button { isAboutOpen.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: isAboutOpen ? "chevron.down" : "chevron.right").font(.system(size: 11, weight: .semibold)).frame(width: 12)
+                Text("About this tool").font(Bench.strong)
+                Text("What it does and what it can access").foregroundStyle(Bench.muted)
+                Spacer()
+            }
+            .padding(.top, 18)
+            .overlay(alignment: .top) { Bench.line.frame(height: 1) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isAboutOpen ? "Open" : "Closed")
+    }
+
+    @ViewBuilder private var about: some View {
+        section("About") { Text(tool.about).lineSpacing(3) }
+        section("What it adds") { abilities }
+        section("How to set it up") { steps }
+        section("What it can access") { Text(tool.access).lineSpacing(3) }
     }
 
     private var header: some View {
@@ -42,9 +70,8 @@ struct ToolPage: View {
     @ViewBuilder private var action: some View {
         switch tool.source {
         case .builtIn(let setting):
-            let isOn = model.preferences[keyPath: setting]
-            button(isOn ? "Turn Off" : "Turn On", isFilled: !isOn) { model.change { $0[keyPath: setting].toggle() } }
-            if isOn { Text("On").font(Bench.small).foregroundStyle(Bench.muted) }
+            Toggle(tool.name, isOn: Binding(get: { model.preferences[keyPath: setting] }, set: { isOn in model.change { $0[keyPath: setting] = isOn } }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.large)
         case .store(let page):
             button("Install", isFilled: page != nil) { if let page { NSWorkspace.shared.open(page) } }.disabled(page == nil)
             if page == nil { Text("Coming soon").font(Bench.small).foregroundStyle(Bench.muted) }

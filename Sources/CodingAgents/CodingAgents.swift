@@ -26,6 +26,12 @@ public actor CodingAgents: AgentDesk {
         return AgentText.list(sessions, notes: notes)
     }
 
+    /// The open sessions for a list on the screen, and why some may be missing from it.
+    public func open() async -> (sessions: [OpenSession], problems: [String]) {
+        let (sessions, notes) = await sessions(AgentApp.allCases)
+        return (sessions.compactMap(OpenSession.init), notes)
+    }
+
     public func read(_ refs: [String]) async -> String {
         let (sessions, notes) = await sessions(AgentApp.allCases)
         var texts = [String]()

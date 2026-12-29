@@ -42,7 +42,7 @@ enum AgentText {
         switch delivery {
         case .arrived: "arrived in “\(clean(session.title, limit: 60))”"
         case .joined: "taken into what “\(clean(session.title, limit: 60))” is doing now"
-        case .queued: "waiting in the queue of “\(clean(session.title, limit: 60))”: it comes up when the current work ends"
+        case .queued: "waiting in the queue of “\(clean(session.title, limit: 60))”: \(session.status == .working ? "it comes up when the current work ends" : "the program that has it open takes it from there")"
         case .unconfirmed: "handed over, but not confirmed: the session does not show it yet. Do not send it again; read the session"
         case .refused(let reason): "not sent: \(reason)"
         }

@@ -71,7 +71,7 @@ struct Tool: Identifiable, Equatable {
             Point(symbol: "arrowshape.turn.up.right", title: "Pass a message on", words: "Your words go into the session you name, also while it is working."),
             Point(symbol: "plus.rectangle.on.rectangle", title: "Hand out a task", words: "Starts a new session in the project you name, or stops one that runs."),
         ],
-        steps: ["Press Turn On.",
+        steps: ["Turn on the switch at the top of this page.",
                 "Open Codex or Claude Code as you always do.",
                 "Say “What are my agents doing?” or “Tell Claude to run the tests again”."],
         access: """
