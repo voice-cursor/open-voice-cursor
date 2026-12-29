@@ -354,8 +354,15 @@ import XCTest
         try draw(model, place, "tools")
         place.page = .tool(Tool.chrome.id)
         XCTAssertEqual(place.title, "Tools")
-        XCTAssertNil(Tool.chrome.store, "nothing to install before the app can use it")
+        XCTAssertEqual(Tool.chrome.state(model.preferences), .planned, "nothing to install before the app can use it")
         try draw(model, place, "tool")
+        place.page = .tool(Tool.agents.id)
+        XCTAssertEqual(Tool.agents.state(model.preferences), .off, "the user turns it on")
+        try draw(model, place, "tool-agents")
+        model.change { $0.codingAgents = true }
+        XCTAssertEqual(Tool.agents.state(model.preferences), .on)
+        try draw(model, place, "tool-agents-on")
+        model.change { $0.codingAgents = false }
         place.page = .home
         backend.grants = .executeAndTalk
         model.draft.key = "test-key"

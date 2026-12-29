@@ -38,6 +38,8 @@ nonisolated public struct EngineSettings: Sendable, Equatable {
     public var instructions = ""
     /// Answers and questions are also spoken while the microphone is on.
     public var readAloud = false
+    /// The model may read and write the open Codex and Claude Code sessions.
+    public var codingAgents = false
     /// The app's own global shortcut. The model never presses it.
     public var ownShortcut: Chord?
     /// English names of the languages the user speaks.

@@ -77,6 +77,7 @@ extension DesktopStep {
         case .display(let number): parts = ["display", number]
         case .pageFill(let element, let text): parts = ["pageFill", element, text]
         case .delegate(let job): parts = ["delegate", job]
+        case .agent(let command): parts = command.parts
         case .note(let fact): parts = ["note", fact]
         case .task(let text): parts = ["task", text]
         case .title(let words): parts = ["title", words]

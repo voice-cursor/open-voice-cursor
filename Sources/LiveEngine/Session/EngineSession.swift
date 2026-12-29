@@ -45,7 +45,7 @@ public final class EngineSession {
     /// The model has put words on the screen, so its answer need not be shown twice.
     public var hasWordsOnScreen: Bool { desktop?.annotations.showsCard == true }
     /// What the model is told with every request.
-    public static var instructions: String { EngineInstructions.text }
+    public static func instructions(for settings: EngineSettings) -> String { EngineInstructions.text(settings) }
 
     private let config: ProviderConfig
     private let hasVoice: Bool
@@ -130,6 +130,7 @@ public final class EngineSession {
         ears = [:]
         desktop?.interrupt()
         desktop?.reset()
+        if let agents = desktop?.agents { Task { await agents.close() } }
         desktop = nil
         window.stop()
         provider.close()

@@ -22,6 +22,7 @@ struct ToolIcon: View {
 
 /// Every tool as a card.
 struct ToolsPage: View {
+    @ObservedObject var model: AppModel
     @ObservedObject var place: BenchPlace
 
     var body: some View {
@@ -32,7 +33,7 @@ struct ToolsPage: View {
                     Text("What Open Voice Cursor can use besides the screen, the mouse and the keyboard.").foregroundStyle(Bench.muted)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 240, maximum: 300), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                    ForEach(Tool.all) { tool in ToolCard(tool: tool) { place.page = .tool(tool.id) } }
+                    ForEach(Tool.all) { tool in ToolCard(tool: tool, state: tool.state(model.preferences)) { place.page = .tool(tool.id) } }
                 }
             }
             .padding(.horizontal, 32)
@@ -44,19 +45,19 @@ struct ToolsPage: View {
 }
 
 private struct ToolCard: View {
-    let tool: Tool
+    let tool: Tool, state: Tool.State
     let action: () -> Void
     @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                ToolIcon(tool: tool, side: 52).saturation(tool.store == nil ? 0 : 1).opacity(tool.store == nil ? 0.6 : 1)
+                ToolIcon(tool: tool, side: 52).saturation(state == .planned ? 0 : 1).opacity(state == .planned ? 0.6 : 1)
                 Text(tool.name).font(.system(size: 14, weight: .semibold)).padding(.top, 14)
                 Text(tool.summary).foregroundStyle(Bench.muted).padding(.top, 4)
                 Spacer(minLength: 16)
                 HStack {
-                    ToolState(tool: tool)
+                    ToolBadge(state: state)
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Bench.muted)
                 }
@@ -71,15 +72,17 @@ private struct ToolCard: View {
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Shows what it does and how to install it.")
+        .accessibilityHint("Shows what it does and how to set it up.")
     }
 }
 
-private struct ToolState: View {
-    let tool: Tool
+private struct ToolBadge: View {
+    let state: Tool.State
 
     var body: some View {
-        Text(tool.store == nil ? "Coming soon" : "Available").font(Bench.small).foregroundStyle(Bench.muted)
-            .padding(.horizontal, 10).frame(height: 24).overlay(Capsule().strokeBorder(Bench.line))
+        Text(state.rawValue).font(Bench.small).foregroundStyle(state == .on ? Bench.onPrimary : Bench.muted)
+            .padding(.horizontal, 10).frame(height: 24)
+            .background(state == .on ? Bench.primary : .clear, in: Capsule())
+            .overlay(Capsule().strokeBorder(Bench.line))
     }
 }

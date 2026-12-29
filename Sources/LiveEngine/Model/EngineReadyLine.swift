@@ -13,7 +13,12 @@ public final class EngineReadyLine {
     }
 
     private struct Terms: Equatable {
-        let key: String?, model: String, effort: String, isFast: Bool
+        let key: String?, model: String, effort: String, isFast: Bool, instructions: String
+
+        init(_ config: ProviderConfig, _ settings: EngineSettings) {
+            (key, model, effort, isFast) = (config.apiKey, settings.model, settings.effort, settings.fastTier)
+            instructions = EngineInstructions.text(settings)
+        }
     }
 
     private struct Waiting {
@@ -33,7 +38,7 @@ public final class EngineReadyLine {
     public func open(_ config: ProviderConfig, settings: EngineSettings) {
         // Only OpenAI keeps a connection open.
         guard config.service.keepsSession else { return close() }
-        let terms = Terms(key: config.apiKey, model: settings.model, effort: settings.effort, isFast: settings.fastTier)
+        let terms = Terms(config, settings)
         if let waiting, waiting.terms == terms, waiting.opened.duration(to: .now) < Self.lifetime {
             // Whether it still works is only known by asking. A dead one, as after sleep, is replaced.
             Task { [weak self] in
@@ -74,7 +79,7 @@ public final class EngineReadyLine {
     /// Hands the connection to a session, which then owns it. Nil when there is none that fits or answers.
     internal func take(_ config: ProviderConfig, settings: EngineSettings) async -> Line? {
         guard config.service.keepsSession else { return nil }
-        let terms = Terms(key: config.apiKey, model: settings.model, effort: settings.effort, isFast: settings.fastTier)
+        let terms = Terms(config, settings)
         guard let ready = waiting else {
             return nil
         }

@@ -110,6 +110,7 @@ nonisolated internal struct EngineDesktopRequest: Sendable {
 
     internal struct Options: Sendable {
         internal var model: String
+        internal var instructions = EngineInstructions.base
         /// Which question of the session this is.
         internal var round = 0
         internal var purpose: DesktopStreams.Purpose = .execution
@@ -171,7 +172,7 @@ nonisolated internal struct EngineDesktopRequest: Sendable {
     /// The instructions alone. The model writes nothing in return; the next request goes on from there.
     internal static func warmUp(_ settings: EngineSettings) throws -> String {
         var body: [String: Any] = ["type": "response.create", "model": settings.model, "store": false, "generate": false,
-                                   "reasoning": ["effort": settings.effort], "instructions": EngineInstructions.text, "input": [Any]()]
+                                   "reasoning": ["effort": settings.effort], "instructions": EngineInstructions.text(settings), "input": [Any]()]
         if settings.fastTier { body["service_tier"] = "fast" }
         return String(decoding: try JSONSerialization.data(withJSONObject: body, options: [.withoutEscapingSlashes, .sortedKeys]), as: UTF8.self)
     }
@@ -207,7 +208,7 @@ extension EngineDesktopRequest {
         internal init(context: Context, overview: Data?, options: Options) throws {
             model = options.model
             reasoning = ["effort": options.effort]
-            instructions = EngineInstructions.text
+            instructions = options.instructions
             previousResponseId = options.previous
             serviceTier = options.tier
             input = EngineDesktopRequest.turns(context: context, overview: overview, options: options).map { turn in

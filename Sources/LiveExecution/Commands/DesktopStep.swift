@@ -94,6 +94,8 @@ public enum DesktopStep: Decodable, Sendable, Equatable {
     case pageFill(Int, String)
     /// Hand a task to the background worker.
     case delegate(String)
+    /// Work with the coding agents of this Mac, off the screen.
+    case agent(Agent)
     /// Ask for a prior scene as read-only evidence.
     case recall
     /// A retained page in the current session. Read-only, with no input authority.
@@ -161,6 +163,7 @@ public enum DesktopStep: Decodable, Sendable, Equatable {
         case .pageClick: "pageClick"
         case .pageFill: "pageFill"
         case .delegate: "delegate"
+        case .agent(let command): command.parts[0]
         case .recall, .historyPage: "recall"
         case .inspect: "inspect"
         case .apps: "apps"
@@ -189,6 +192,8 @@ public enum DesktopStep: Decodable, Sendable, Equatable {
             } else {
                 self = .pointer(kind, point)
             }
+        } else if Agent.names.contains(name) {
+            self = .agent(try Agent(name, &values))
         } else if let kind = DrawingKind(rawValue: name) {
             self = .drawing(try Drawing(kind, values: &values))
         } else {

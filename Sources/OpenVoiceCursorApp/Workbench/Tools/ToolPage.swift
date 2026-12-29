@@ -1,9 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// One tool: what it is, what it adds, how to install it.
+/// One tool: what it is, what it adds, how to set it up.
 struct ToolPage: View {
     let tool: Tool
+    @ObservedObject var model: AppModel
     @ObservedObject var place: BenchPlace
 
     var body: some View {
@@ -34,19 +35,31 @@ struct ToolPage: View {
                 Text(tool.summary).font(.system(size: 14)).foregroundStyle(Bench.muted)
             }
             Spacer(minLength: 12)
-            VStack(spacing: 6) {
-                Button { if let store = tool.store { NSWorkspace.shared.open(store) } } label: {
-                    Text("Install").font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(tool.store == nil ? Bench.muted : Bench.onPrimary)
-                        .frame(width: 104, height: 34)
-                        .background(tool.store == nil ? Bench.hover : Bench.primary, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .disabled(tool.store == nil)
-                if tool.store == nil { Text("Coming soon").font(Bench.small).foregroundStyle(Bench.muted) }
-            }
+            VStack(spacing: 6) { action }
         }
+    }
+
+    @ViewBuilder private var action: some View {
+        switch tool.source {
+        case .builtIn(let setting):
+            let isOn = model.preferences[keyPath: setting]
+            button(isOn ? "Turn Off" : "Turn On", isFilled: !isOn) { model.change { $0[keyPath: setting].toggle() } }
+            if isOn { Text("On").font(Bench.small).foregroundStyle(Bench.muted) }
+        case .store(let page):
+            button("Install", isFilled: page != nil) { if let page { NSWorkspace.shared.open(page) } }.disabled(page == nil)
+            if page == nil { Text("Coming soon").font(Bench.small).foregroundStyle(Bench.muted) }
+        }
+    }
+
+    private func button(_ words: String, isFilled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(words).font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(isFilled ? Bench.onPrimary : Bench.muted)
+                .frame(width: 104, height: 34)
+                .background(isFilled ? Bench.primary : Bench.hover, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private var facts: some View {

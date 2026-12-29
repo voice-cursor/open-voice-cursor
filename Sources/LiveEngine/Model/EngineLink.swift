@@ -98,7 +98,7 @@ internal actor EngineServiceLink: EngineLink {
                       left: OnceFlag) async throws {
         let previous = body.options.previous
         let thread = usesThreads ? previous.map { MessageThread.after($0) } ?? .new : nil
-        let reply = client.stream(instructions: EngineInstructions.text, turns: body.turns(earlierPictures: pictures), thread: thread)
+        let reply = client.stream(instructions: body.options.instructions, turns: body.turns(earlierPictures: pictures), thread: thread)
         do {
             try await withTaskCancellationHandler {
                 try await take(reply, round: body.options.round, into: pipe, begun: begun, left: left)

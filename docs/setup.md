@@ -137,6 +137,16 @@ These ran in Ollama 0.40.26 on a Mac mini (M5 Pro, 24 GB of memory) in December 
 
 Passing is not the same as finishing a task. With version 0.2.0 `qwen3-vl:8b-instruct` opened an app when asked. It did not finish a sum in Calculator, a new reminder, opening a website or typing into a document: it took 7 to 23 seconds a step and often repeated the same click. For anything beyond one simple step, use a cloud model.
 
+## Coding agents
+
+Turn on **Tools → Coding Agents** and open Codex or Claude Code as you always do. Then ask, for example:
+
+- “What are my agents doing?”
+- “Tell the Claude in the billing project to run the tests before it commits.”
+- “Have Codex fix the login page in the web app project.”
+
+Claude Code needs version 2.1.145 or later (`claude update`). A new task goes to the Codex or Claude app if you have it. Otherwise it runs in Codex's background service or in a background session of Claude Code. Sessions in an app, and Claude Code in a terminal, can only be stopped in their own window.
+
 ## Voice models
 
 The model that turns what you say into words is chosen apart from the one that does the tasks, in the second step of the setup or in **Settings → Voice**. A choice is tried before it is kept. No sound is sent for that.

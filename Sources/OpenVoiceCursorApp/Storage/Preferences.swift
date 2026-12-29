@@ -50,6 +50,8 @@ struct Preferences: Codable, Equatable {
     /// Sent with every request, as the user's own standing words.
     var instructions = ""
     var recordSessions = false
+    /// The model may read and write the open Codex and Claude Code sessions.
+    var codingAgents = false
     /// Asks GitHub once a day whether there is a newer version.
     var checkForUpdates = true
 
@@ -89,6 +91,7 @@ struct Preferences: Codable, Equatable {
         shortcuts = try values.decodeIfPresent(Shortcuts.self, forKey: .shortcuts) ?? shortcuts
         instructions = try values.decodeIfPresent(String.self, forKey: .instructions) ?? instructions
         recordSessions = try values.decodeIfPresent(Bool.self, forKey: .recordSessions) ?? recordSessions
+        codingAgents = try values.decodeIfPresent(Bool.self, forKey: .codingAgents) ?? codingAgents
         checkForUpdates = try values.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? checkForUpdates
         guard ReasoningEffort(rawValue: effort) != nil else {
             throw DecodingError.dataCorruptedError(forKey: .effort, in: values, debugDescription:

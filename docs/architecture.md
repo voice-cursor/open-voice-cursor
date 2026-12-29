@@ -1,6 +1,6 @@
 # Architecture
 
-Open Voice Cursor is one native macOS app in Swift. It uses Apple frameworks and the Swift standard library, with no third-party packages, no backend and no helper process.
+Open Voice Cursor is one native macOS app in Swift. It uses Apple frameworks and the Swift standard library, with no third-party packages, no backend and no helper process of its own. With Coding Agents on it runs the user's `codex` and `claude`.
 
 ## Modules
 
@@ -11,6 +11,7 @@ flowchart TD
     App --> Providers["Providers<br/>model and voice services"]
     Engine --> Logic["LiveExecution<br/>pure logic"]
     Engine --> Providers
+    Engine --> Agents["CodingAgents<br/>Codex and Claude Code sessions"]
 ```
 
 | Module | What it does | What it must not do |
@@ -18,6 +19,7 @@ flowchart TD
 | `OpenVoiceCursorApp` | The window, Viki, settings, keys, the list of tasks, and the start and end of a session | Send input or talk to a model during a task |
 | `LiveEngine` | Runs a session: screen, model connection, input, speech, drawings. `EngineSession` is the way in | Know about the app's windows or settings file |
 | `LiveExecution` | What a session decides without the operating system: commands, words heard, tasks, recovery | Import AppKit or use the network |
+| `CodingAgents` | Lists, reads, writes, starts and stops Codex and Claude Code sessions. `AgentDesk` is the way in | Use the screen or input, answer an approval, delete a conversation |
 | `Providers` | Model and voice services: addresses, protocols, keys in requests, checks | Know what a task is |
 | `MacDesktop` | macOS permissions, and whether macOS still lets the app see the user's input | Send input |
 
@@ -43,6 +45,7 @@ Sources/
     Speech/      Microphone to words, answers read aloud
     Overlay/     What the model draws on the screen
   LiveExecution/ Commands/, Speech/, Tasks/, Transport/
+  CodingAgents/  The desk and its rules; Codex/, Claude/, System/ (programs and connections)
   Providers/     Models/, Check/, Speech/, Transport/
   MacDesktop/
 Tests/           One test target for each module
@@ -77,12 +80,28 @@ flowchart LR
 - **Errors are news for the model.** A refused input or an unreadable reply is reported in the next request. Only a missing permission, a refusal by the service or a connection that stays lost stops a task.
 - **One connection with OpenAI.** The session stays on one WebSocket, and each request sends only what is new. `EngineReadyLine` opens it ahead with the fixed instructions. Other services get the session again with each request (`EngineServiceLink`).
 
+## Coding agents
+
+With **Tools → Coding Agents** on, the model has four more commands: `agents`, `agentSend`, `agentStart` and `agentStop`. Their results come back as text in the next message.
+
+| Session | Found through | Read through | Message sent through |
+| --- | --- | --- | --- |
+| Codex in a terminal | Codex's background service | the same | `turn/start`, or `turn/steer` while it works |
+| Codex in an app or an editor | the lock its program holds on the session | a short-lived `codex app-server` | `codex queue` |
+| Claude Code, anywhere | `claude agents --json` | its record in `~/.claude/projects` | SendMessage of `claude mcp serve` |
+
+- A session is looked up again for everything done with it. A ref that fits two sessions reaches none.
+- A session that waits for an approval, or whose state is unknown, gets no message: it could be taken as the answer. An approval in a Codex app or editor cannot be seen from outside.
+- For Claude Code, *arrived* means that the message is in the session's own record. For Codex it means that a turn began with it.
+- The locks and Claude Code's session files are not public interfaces and can change with a new version. What cannot be read is reported to the model as unreadable, not as empty.
+
 ## Common changes
 
 | To change | Start in |
 | --- | --- |
 | What the model is told | `LiveEngine/Model/EngineInstructions.swift`. Measure it with [Benchmarks](../Benchmarks/README.md) |
 | A command the model can send | `LiveExecution/Commands/DesktopStep.swift`, then `LiveEngine/Session/EngineSubmission.swift` and the prompt |
+| A coding agent | `CodingAgents/AgentSession.swift` and a folder beside `Codex/` and `Claude/` |
 | A model service | `Providers/Models/ModelService.swift` |
 | A model's price | `Providers/Models/ModelPrice.swift` |
 | A voice service | `Providers/Speech/VoiceService.swift` and `VoiceDialects.swift` |
@@ -90,6 +109,6 @@ flowchart LR
 
 ## Tests
 
-`swift test` runs offline. The app reaches the system only through the `Backend` and `LiveRun` protocols, and services only through `HTTPTransport`, `VoiceWire` and `TranscriptionSocket`, so tests put fakes there. The parts of `LiveEngine` that capture the screen and send input have no unit tests; `Benchmarks/` exercises them on a real desktop.
+`swift test` runs offline. The app reaches the system only through the `Backend` and `LiveRun` protocols, and services only through `HTTPTransport`, `VoiceWire`, `TranscriptionSocket` and `AgentDesk`, so tests put fakes there. The parts of `LiveEngine` that capture the screen and send input have no unit tests; `Benchmarks/` exercises them on a real desktop.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for commands and rules.

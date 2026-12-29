@@ -95,11 +95,14 @@ import Providers
         var next = preferences
         edit(&next)
         guard next != preferences else { return }
+        let hasNewInstructions = next.codingAgents != preferences.codingAgents
         preferences = next
         backend.preferences = next
         preferencesProblem = backend.preferencesProblem
         refreshVoice()
         live?.apply(next)
+        // The connection that is held ready carries the instructions.
+        if hasNewInstructions { warmUp() }
     }
 
     /// Takes over the settings file after an editor or the JSON page saved it.

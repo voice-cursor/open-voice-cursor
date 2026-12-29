@@ -54,8 +54,8 @@ struct Workbench: View {
         case .home: HomePage(model: model, place: place, actions: actions)
         case .tasks: TasksPage(history: model.history, place: place)
         case .task(let id): TaskPage(model: model, history: model.history, place: place, id: id, again: actions.send)
-        case .tools: ToolsPage(place: place)
-        case .tool(let id): if let tool = Tool.all.first(where: { $0.id == id }) { ToolPage(tool: tool, place: place) }
+        case .tools: ToolsPage(model: model, place: place)
+        case .tool(let id): if let tool = Tool.all.first(where: { $0.id == id }) { ToolPage(tool: tool, model: model, place: place) }
         case .settings: SettingsView(model: model, place: place, showRecordings: actions.showRecordings)
         }
     }

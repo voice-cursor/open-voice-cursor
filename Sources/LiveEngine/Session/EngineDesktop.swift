@@ -1,4 +1,5 @@
 import AppKit
+import CodingAgents
 import LiveExecution
 import os
 
@@ -38,6 +39,7 @@ internal final class EngineDesktop {
     internal let memory = EngineSessionMemory()
     internal let provider: EngineProvider
     internal let window: EngineWindow
+    internal let agents: any AgentDesk
     internal private(set) var revision = UUID()
     internal var tier: String?
     internal private(set) var notes: [String] = []
@@ -70,7 +72,9 @@ internal final class EngineDesktop {
     internal var isVoiceOn = false
     internal var readsAloud: Bool { settings.readAloud && isVoiceOn }
 
-    internal init(provider: EngineProvider, window: EngineWindow, settings: EngineSettings) {
+    internal init(provider: EngineProvider, window: EngineWindow, settings: EngineSettings,
+                  agents: any AgentDesk = CodingAgents()) {
+        self.agents = agents
         self.settings = settings
         self.provider = provider
         self.window = window
@@ -244,6 +248,9 @@ extension EngineDesktop {
             let outcome = try await review.run(text, at: point, for: milliseconds, view: batch.view, window: window)
             try validate(token)
             receipts[index] = "\(action.line): \(outcome.rawValue)"
+        case .agent(let command):
+            try await consult(command, line: action.line)
+            try validate(token)
         case .page, .pageClick, .pageFill, .delegate:
             // Parsed so that a model that remembers them from elsewhere reads a plain answer.
             refuse(action, "this command is not available here", batch: &batch)
