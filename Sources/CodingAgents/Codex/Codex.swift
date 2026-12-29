@@ -53,7 +53,7 @@ struct Codex: Sendable {
                 guard let id = thread["id"].string, let holder = others[id] else { return nil }
                 let turn = try? Self.turns(1, of: id, items: false, rpc).first
                 // An approval another program waits for cannot be seen from here.
-                let status: AgentSession.Status = turn.map { $0["status"].string == "inProgress" ? .working : .idle } ?? .idle
+                let status: AgentSession.Status = turn.map { CodexThread.isUnderWay($0, holderStarted: ProcessOwner.started(holder)) ? .working : .idle } ?? .idle
                 return CodexThread.session(thread, status: status, host: .program(ProcessOwner.app(of: holder)))
             }
         }

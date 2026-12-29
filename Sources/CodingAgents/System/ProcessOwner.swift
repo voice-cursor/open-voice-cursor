@@ -23,10 +23,14 @@ enum ProcessOwner {
         return proc_pidpath(process, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""
     }
 
-    private static func parent(of process: Int32) -> Int32? {
+    /// In whole seconds since 1970.
+    static func started(_ process: Int32) -> Double? { info(process).map { Double($0.pbi_start_tvsec) } }
+
+    private static func parent(of process: Int32) -> Int32? { info(process).map { Int32($0.pbi_ppid) } }
+
+    private static func info(_ process: Int32) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        guard proc_pidinfo(process, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
-        return Int32(info.pbi_ppid)
+        return proc_pidinfo(process, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
     }
 }
