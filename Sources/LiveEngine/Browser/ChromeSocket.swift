@@ -71,6 +71,11 @@ nonisolated enum ChromeSocket {
             }
         }
 
+        /// Ends the connection from this side, as when another Chrome profile takes over.
+        func shutdown() {
+            queue.async { [self] in close() }
+        }
+
         private func close() {
             guard !closed else { return }
             closed = true

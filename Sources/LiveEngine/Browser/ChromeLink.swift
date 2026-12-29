@@ -34,6 +34,8 @@ public final class ChromeLink {
 
     private var listener: ChromeSocket.Listener?
     private var connection: ChromeSocket.Connection?
+    /// Connections that have not said hello yet. Only this keeps them alive until then.
+    private var greeting: [ChromeSocket.Connection] = []
     private var pending: [Int: CheckedContinuation<[String: Any], Error>] = [:]
     private var nextID = 1
 
@@ -98,10 +100,12 @@ public final class ChromeLink {
         }
         connection.onClose = { [weak self, weak connection] in
             Task { @MainActor in
-                guard let self, let connection, self.connection === connection else { return }
-                self.dropConnection()
+                guard let self, let connection else { return }
+                self.greeting.removeAll { $0 === connection }
+                if self.connection === connection { self.dropConnection() }
             }
         }
+        greeting.append(connection)
         connection.resume()
     }
 
@@ -128,7 +132,11 @@ public final class ChromeLink {
         case "hello":
             if params["protocol"] as? Int == Self.protocolVersion {
                 // One Chrome profile at a time: the one that said hello last.
-                if self.connection !== connection { dropConnection() }
+                if let old = self.connection, old !== connection {
+                    dropConnection()
+                    old.shutdown()
+                }
+                greeting.removeAll { $0 === connection }
                 self.connection = connection
                 reply["result"] = ["protocol": Self.protocolVersion]
                 EngineLog.log.info("chrome extension connected")
