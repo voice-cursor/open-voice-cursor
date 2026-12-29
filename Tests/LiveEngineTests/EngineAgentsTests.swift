@@ -20,6 +20,8 @@ private actor FakeDesk: AgentDesk {
     func release() { held?.resume() }
     var isHolding: Bool { held != nil }
 
+    private(set) var computers: [String] = []
+    func use(_ computers: [String]) { self.computers = computers }
     func list() async -> String { await answer("list") }
     func read(_ refs: [String]) async -> String { await answer("read \(refs.joined(separator: " "))") }
     func send(_ text: String, to ref: String) async -> String { await answer("send \(ref) \(text)") }
@@ -32,6 +34,7 @@ struct EngineAgentsTests {
     private func desktop(_ desk: FakeDesk, isOn: Bool = true) -> EngineDesktop {
         var settings = EngineSettings(model: "gpt-6.1-terra", effort: "low")
         settings.codingAgents = isOn
+        settings.agentComputers = ["devbox"]
         return EngineDesktop(provider: EngineProvider(ProviderConfig(model: "gpt-6.1-terra", apiKey: "test")), window: EngineWindow(), settings: settings, agents: desk)
     }
 
@@ -40,6 +43,7 @@ struct EngineAgentsTests {
         for command: DesktopStep.Agent in [.list, .send(ref: "codex:1", words: "go on"), .start(app: "claude", task: "Fix it", folder: nil), .start(app: "gemini", task: "x", folder: nil)] {
             try await desktop.consult(command, line: DesktopStep.agent(command).line)
         }
+        #expect(await desk.computers == ["devbox"])
         #expect(await desk.asked == ["list", "send codex:1 go on", "start claude Fix it -"])
         #expect(desktop.receipts == [#"["agents"]: done 1"#, #"["agentSend","codex:1","go on"]: done 2"#, #"["agentStart","claude","Fix it"]: done 3"#,
                                      #"["agentStart","gemini","x"]: not done: the agents are codex and claude"#])
@@ -71,5 +75,7 @@ struct EngineAgentsTests {
         #expect(!EngineInstructions.text(settings).contains("{agents}"))
         settings.codingAgents = true
         #expect(EngineInstructions.text(settings).contains("do not wait for the answer.\nA task ends with one of"))
+        settings.agentComputers = ["devbox"]
+        #expect(EngineInstructions.text(settings).contains("such as devbox:~/project, also to start a session in it.\nA task ends with one of"))
     }
 }

@@ -147,6 +147,8 @@ Turn on **Tools → Coding Agents** and open Codex or Claude Code as you always 
 
 Claude Code needs version 2.1.145 or later (`claude update`). A new task goes to the Codex or Claude app if you have it. Otherwise it runs in Codex's background service or in a background session of Claude Code. Sessions in an app, and Claude Code in a terminal, can only be stopped in their own window.
 
+If your agents run on a server or in a virtual machine, add it on the same page under **Other computers**, by the name you use after `ssh`. It is tried first and has to let you in without a password. Nothing is installed there. Its sessions are then in the same list, so you can say “What is the Claude on devbox doing?” For a computer on your own network, macOS may ask once whether Open Voice Cursor may find devices on it: choose **Allow**.
+
 ## Voice models
 
 The model that turns what you say into words is chosen apart from the one that does the tasks, in the second step of the setup or in **Settings → Voice**. A choice is tried before it is kept. No sound is sent for that.

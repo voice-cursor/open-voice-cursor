@@ -9,13 +9,13 @@ let package = Package(
     ],
     targets: [
         // The app: windows, settings, permissions and the life of a session.
-        .executableTarget(name: "OpenVoiceCursorApp", dependencies: ["LiveEngine", "MacDesktop", "Providers"]),
+        .executableTarget(name: "OpenVoiceCursorApp", dependencies: ["CodingAgents", "LiveEngine", "MacDesktop", "Providers"]),
         // A live session: pictures, the model's connection, the microphone's words and real input.
         .target(name: "LiveEngine", dependencies: ["CodingAgents", "LiveExecution", "Providers"],
                 swiftSettings: [.defaultIsolation(MainActor.self)]),
         // What a live session decides without the operating system: commands, words heard, tasks, recovery.
         .target(name: "LiveExecution"),
-        // The Codex and Claude Code sessions of this Mac: list, read, write, start and stop them.
+        // The Codex and Claude Code sessions of this Mac and of computers reached over ssh: list, read, write, start and stop them.
         .target(name: "CodingAgents"),
         // Model and voice services: what they are, how to reach them and whether they work.
         .target(name: "Providers"),

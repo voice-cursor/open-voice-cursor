@@ -4,30 +4,21 @@ import Foundation
 /// Any other program, such as the Codex app, an editor or Orca, runs a Codex of its own: its sessions can be read by a
 /// second server and take messages through `codex queue`.
 struct Codex: Sendable {
-    let programs: Programs
-    let home: URL
+    let computer: Computer
     private static let queue = DispatchQueue(label: "codex", qos: .userInitiated, attributes: .concurrent)
-
-    static var standardHome: URL {
-        ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) } ?? URL(fileURLWithPath: NSHomeDirectory() + "/.codex")
-    }
-
-    var isUsed: Bool { FileManager.default.fileExists(atPath: home.path) }
-    private var socket: URL { home.appendingPathComponent("app-server-control/app-server-control.sock") }
 
     // MARK: Connections
 
     private func service<Result: Sendable>(_ work: @escaping @Sendable (RPC) throws -> Result) async throws -> Result {
-        let path = socket.resolvingSymlinksInPath().path
-        return try await Self.queue.run { try work(Self.greeted(SocketWire(path: path, seconds: 5))) }
+        try await Self.queue.run { [computer] in
+            try work(Self.greeted(SocketWire(computer.open(#"exec "$codex" app-server proxy"#, seconds: 8))))
+        }
     }
 
     /// A server of our own, which lives as long as the work. It can read every session, and write only those nobody has open.
     private func ownServer<Result: Sendable>(_ work: @escaping @Sendable (RPC) throws -> Result) async throws -> Result {
-        guard let program = programs.program(.codex) else { throw AgentFailure.notInstalled(.codex) }
-        let environment = programs.environment
-        return try await Self.queue.run {
-            try work(Self.greeted(ProcessWire(program, ["app-server", "--listen", "stdio://"], environment: environment, seconds: 10)))
+        try await Self.queue.run { [computer] in
+            try work(Self.greeted(LineWire(computer.open(#"exec "$codex" app-server --listen stdio://"#, seconds: 10))))
         }
     }
 
@@ -40,27 +31,49 @@ struct Codex: Sendable {
 
     // MARK: Reading
 
+    private struct Scene { var home = "", hasService = false, holders = [String: Int32]() }
+
+    /// Prints nothing where Codex was never used. Whoever writes a session holds a lock named after it. Linux often has
+    /// no `lsof`, and shows the same under `/proc`.
+    private func look() async throws -> Scene? {
+        let answer = try await computer.run(#"""
+            home=${CODEX_HOME:-$HOME/.codex}
+            [ -d "$home" ] || exit 0
+            command -v "$codex" >/dev/null || exit 127
+            printf '%s\n' "$HOME"
+            [ -S "$home/app-server-control/app-server-control.sock" ] && echo service || echo none
+            if command -v lsof >/dev/null; then lsof -F pn +d "$home/thread-writer-locks" 2>/dev/null
+            else find /proc/[0-9]*/fd -lname '*/thread-writer-locks/*.lock' -printf '%h\nn%l\n' 2>/dev/null | sed 's,^/proc/\([0-9]*\)/fd$,p\1,'
+            fi
+            exit 0
+            """#, seconds: 10)
+        guard answer.status != 127 else { throw AgentFailure.notInstalled(.codex) }
+        guard answer.status == 0 else { throw AgentFailure("Codex could not be looked for.") }
+        let lines = answer.text.split(separator: "\n", maxSplits: 2).map(String.init)
+        guard lines.count > 1 else { return nil }
+        return Scene(home: lines[0], hasService: lines[1] == "service", holders: CodexThread.holders(lines.count > 2 ? lines[2] : ""))
+    }
+
     /// `own` are sessions started from here, which the service puts away after a minute without work.
     func list(own: Set<String>) async throws -> [AgentSession] {
-        async let served = serviceSessions(own: own)
-        let holders = await holders()
-        let inService = try await served, known = Set(inService.filter { $0.status != .closed }.map(\.id))
-        let others = holders.filter { !known.contains($0.key) }
+        guard let scene = try await look() else { return [] }
+        let isHere = computer.host == nil
+        let inService = scene.hasService ? try await serviceSessions(own: own) : [], known = Set(inService.filter { $0.status != .closed }.map(\.id))
+        let others = scene.holders.filter { !known.contains($0.key) }
         let elsewhere = others.isEmpty ? [] : try await ownServer { rpc in
             try Self.threads(Array(others.keys), rpc).compactMap { thread -> AgentSession? in
                 guard let id = thread["id"].string, let holder = others[id] else { return nil }
                 let turn = try? Self.turns(1, of: id, items: false, rpc).first
                 // An approval another program waits for cannot be seen from here.
                 let status: AgentSession.Status = turn.map { $0["status"].string == "inProgress" ? .working : .idle } ?? .idle
-                return CodexThread.session(thread, status: status, host: .program(ProcessOwner.app(of: holder)))
+                return CodexThread.session(thread, status: status, host: .program(isHere ? ProcessOwner.app(of: holder) : nil))
             }
         }
         let open = Set(elsewhere.map(\.id))
-        return elsewhere + inService.filter { !open.contains($0.id) }
+        return (elsewhere + inService.filter { !open.contains($0.id) }).map { $0.on(computer.host, home: scene.home) }
     }
 
     private func serviceSessions(own: Set<String>) async throws -> [AgentSession] {
-        guard FileManager.default.fileExists(atPath: socket.path) else { return [] }
         do {
             return try await service { rpc in
                 let loaded = Set(try rpc.call("thread/loaded/list")["data"].array.compactMap(\.string)), wanted = loaded.union(own)
@@ -82,13 +95,6 @@ struct Codex: Sendable {
     /// Newest first.
     private static func turns(_ count: Int, of id: String, items: Bool, _ rpc: RPC) throws -> [JSON] {
         try rpc.call("thread/turns/list", ["threadId": id, "limit": count, "sortDirection": "desc", "itemsView": items ? "full" : "notLoaded"])["data"].array
-    }
-
-    /// Whoever writes a session holds a lock named after it.
-    private func holders() async -> [String: Int32] {
-        let folder = home.appendingPathComponent("thread-writer-locks").path
-        let held = try? await programs.run(URL(fileURLWithPath: "/usr/sbin/lsof"), ["-F", "pn", "+d", folder], seconds: 5)
-        return CodexThread.holders(held?.text ?? "")
     }
 
     func read(_ session: AgentSession) async throws -> AgentReading {
@@ -136,9 +142,9 @@ struct Codex: Sendable {
 
     /// The program that has the session open picks the message up by itself.
     private func queue(_ text: String, for id: String) async throws -> AgentDelivery {
-        guard let program = programs.program(.codex) else { throw AgentFailure.notInstalled(.codex) }
-        let sent = Date().timeIntervalSince1970.rounded(.down)
-        guard try await programs.run(program, ["queue", "--thread", id, "--message", text], seconds: 15).status == 0 else { return .refused("Codex did not take the message") }
+        // The other computer's clock may differ a little.
+        let sent = Date().timeIntervalSince1970.rounded(.down) - (computer.host == nil ? 0 : 5)
+        guard try await enqueue(text, for: id) else { return .refused("Codex did not take the message") }
         return try await ownServer { rpc in
             for _ in 0..<4 {
                 if try Self.turns(2, of: id, items: true, rpc).contains(where: { CodexThread.carries(text, since: sent, $0) }) { return .arrived }
@@ -148,31 +154,35 @@ struct Codex: Sendable {
         }
     }
 
+    private func enqueue(_ text: String, for id: String) async throws -> Bool {
+        try await computer.run(#"exec "$codex" queue --thread "$1" --message "$2""#, [id, text], seconds: 15).status == 0
+    }
+
     /// A new session with the user's own defaults. For the Codex app it is only made, with the task waiting in its
     /// queue: the app runs it once it opens the session.
-    func start(_ task: String, in folder: URL, forApp: Bool) async throws -> AgentSession {
+    func start(_ task: String, in folder: String, forApp: Bool) async throws -> AgentSession {
         let title = String(task.split(separator: "\n").first?.prefix(60) ?? "New task")
         let make: @Sendable (RPC) throws -> AgentSession = { rpc in
-            let thread = try rpc.call("thread/start", ["cwd": folder.path])["thread"]
-            guard let session = CodexThread.session(thread, status: .working, host: forApp ? .program("the Codex app") : .service) else { throw AgentFailure("Codex did not start a session.") }
+            let thread = try rpc.call("thread/start", ["cwd": folder])["thread"]
+            guard var session = CodexThread.session(thread, status: .working, host: forApp ? .program("the Codex app") : .service) else { throw AgentFailure("Codex did not start a session.") }
             try rpc.call("thread/name/set", ["threadId": session.id, "name": title])
+            session.title = title
             if !forApp { try rpc.call("turn/start", ["threadId": session.id, "input": Self.input(task)]) }
             return session
         }
         guard forApp else {
-            if !FileManager.default.fileExists(atPath: socket.path) { try await startService() }
-            return try await service(make)
+            guard let scene = try await look() else { throw AgentFailure.notInstalled(.codex) }
+            if !scene.hasService { try await startService() }
+            return try await service(make).on(computer.host, home: scene.home)
         }
         let session = try await ownServer(make)
-        guard let program = programs.program(.codex), try await programs.run(program, ["queue", "--thread", session.id, "--message", task], seconds: 15).status == 0 else {
-            throw AgentFailure("Codex made a session but did not take the task.")
-        }
+        guard try await enqueue(task, for: session.id) else { throw AgentFailure("Codex made a session but did not take the task.") }
         return session
     }
 
     private func startService() async throws {
-        guard let program = programs.program(.codex) else { throw AgentFailure.notInstalled(.codex) }
-        guard try await programs.run(program, ["app-server", "daemon", "start"], seconds: 20).status == 0 else { throw AgentFailure("Codex's background service did not start.") }
+        let answer = try await computer.run(#"exec "$codex" app-server daemon start >/dev/null 2>&1 </dev/null"#, seconds: 20)
+        guard answer.status == 0 else { throw AgentFailure("Codex's background service did not start.") }
     }
 
     /// Stops what it is doing. The session stays open. False when it was not doing anything.

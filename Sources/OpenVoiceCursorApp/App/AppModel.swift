@@ -95,7 +95,7 @@ import Providers
         var next = preferences
         edit(&next)
         guard next != preferences else { return }
-        let hasNewInstructions = next.codingAgents != preferences.codingAgents
+        let hasNewInstructions = next.codingAgents != preferences.codingAgents || next.agentComputers != preferences.agentComputers
         preferences = next
         backend.preferences = next
         preferencesProblem = backend.preferencesProblem

@@ -329,7 +329,8 @@ import XCTest
 
     private let size = CGSize(width: 1180, height: 760)
 
-    private func draw(_ model: AppModel, _ place: BenchPlace, _ name: String) throws {
+    private func draw(_ model: AppModel, _ place: BenchPlace, _ name: String, height: CGFloat? = nil) throws {
+        let size = NSSize(width: size.width, height: height ?? size.height)
         for dark in [false, true] {
             try render(Workbench(model: model, place: place), size: size, dark: dark, name: "bench-\(name)-\(dark ? "dark" : "light")")
         }
@@ -362,7 +363,9 @@ import XCTest
         model.change { $0.codingAgents = true }
         XCTAssertEqual(Tool.agents.state(model.preferences), .on)
         try draw(model, place, "tool-agents-on")
-        model.change { $0.codingAgents = false }
+        model.change { $0.agentComputers = ["devbox", "me@192.168.1.20"] }
+        try draw(model, place, "tool-agents-computers", height: 1_260)
+        model.change { ($0.codingAgents, $0.agentComputers) = (false, []) }
         place.page = .home
         backend.grants = .executeAndTalk
         model.draft.key = "test-key"

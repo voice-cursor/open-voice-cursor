@@ -76,7 +76,8 @@ struct Tool: Identifiable, Equatable {
                 "Say “What are my agents doing?” or “Tell Claude to run the tests again”."],
         access: """
             While this is on and you ask about a session, its name, folder and latest messages go to your model service, with what \
-            looks like a key or password hidden. Open Voice Cursor never answers an approval for you, and never deletes a conversation.
+            looks like a key or password hidden. Other computers are reached with your own ssh, and only the ones you add. \
+            Open Voice Cursor never answers an approval for you, and never deletes a conversation.
             """,
         source: .builtIn(\.codingAgents))
 }

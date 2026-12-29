@@ -4,7 +4,7 @@ import Testing
 
 struct ClaudeCodeTests {
     private func session(_ row: String, _ registration: String = "{}") -> AgentSession? {
-        ClaudeCode.session(JSON(text: row), registration: JSON(text: registration), updated: nil)
+        ClaudeCode.session(JSON(text: row), registration: JSON(text: registration))
     }
 
     @Test func readsWhatClaudeListsAndRegisters() throws {
@@ -54,28 +54,25 @@ struct ClaudeCodeTests {
 
     /// A stand-in for `claude mcp serve` that counts what it was asked.
     @Test func keepsOneServerForAllMessages() async throws {
-        let program = FileManager.default.temporaryDirectory.appendingPathComponent("claude-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: program) }
-        try #"""
-            #!/bin/sh
+        let place = try FakeComputer(claude: #"""
             count=0
             while read -r line; do
               case "$line" in *notifications*) continue;; esac
               count=$((count + 1))
               echo "{\"id\":$count,\"result\":{\"content\":[{\"text\":\"message $count\"}]}}"
             done
-            """#.write(to: program, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: program.path)
+            """#)
+        defer { place.remove() }
         let mailbox = ClaudeMailbox()
         for expected in ["message 2", "message 3"] {
-            #expect(try await mailbox.send("x", to: "/s", program: program, environment: ["PATH": "/bin"]) == expected)
+            #expect(try await mailbox.send("x", to: "/s", on: place.computer()) == expected)
         }
         mailbox.close()
-        #expect(try await mailbox.send("x", to: "/s", program: program, environment: ["PATH": "/bin"]) == "message 2")
+        #expect(try await mailbox.send("x", to: "/s", on: place.computer()) == "message 2")
     }
 
     @Test func fillsInANewPageAndReadsAStartedID() {
-        #expect(ClaudeCode.newPage("Fix it & test", folder: URL(fileURLWithPath: "/w"))?.absoluteString == "claude://code/new?q=Fix%20it%20%26%20test&folder=/w")
+        #expect(ClaudeCode.newPage("Fix it & test", folder: "/w")?.absoluteString == "claude://code/new?q=Fix%20it%20%26%20test&folder=/w")
         #expect(ClaudeCode.startedID(in: "backgrounded · 1a2b3c4d · Fix it\n") == "1a2b3c4d")
         #expect(ClaudeCode.startedID(in: "error") == nil)
     }
