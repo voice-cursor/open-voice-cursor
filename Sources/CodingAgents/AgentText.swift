@@ -15,9 +15,10 @@ enum AgentText {
         return text.prefix(limit / 3) + " … " + text.suffix(limit - limit / 3)
     }
 
-    static func list(_ sessions: [AgentSession], notes: [String], now: Date = Date()) -> String {
+    static func list(_ sessions: [AgentSession], past: [AgentSession] = [], notes: [String], now: Date = Date()) -> String {
         var lines = ["Coding agent sessions, newest first, at \(time(now)):"]
         lines += sessions.isEmpty ? ["(none open)"] : sessions.map(row)
+        if !past.isEmpty { lines += ["Not open now, used in the last days:"] + past.map(row) }
         return (lines + notes).joined(separator: "\n")
     }
 
@@ -42,7 +43,7 @@ enum AgentText {
         switch delivery {
         case .arrived: "arrived in “\(clean(session.title, limit: 60))”"
         case .joined: "taken into what “\(clean(session.title, limit: 60))” is doing now"
-        case .queued: "waiting in the queue of “\(clean(session.title, limit: 60))”: \(session.status == .working ? "it comes up when the current work ends" : "the program that has it open takes it from there")"
+        case .queued: "waiting in the queue of “\(clean(session.title, limit: 60))”: \(session.status == .working ? "it comes up when the current work ends" : session.status == .closed ? "it runs once the Codex app has opened the session" : "the program that has it open takes it from there")"
         case .unconfirmed: "handed over, but not confirmed: the session does not show it yet. Do not send it again; read the session"
         case .refused(let reason): "not sent: \(reason)"
         }

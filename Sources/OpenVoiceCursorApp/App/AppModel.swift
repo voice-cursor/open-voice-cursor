@@ -1,5 +1,4 @@
 import AppKit
-import CodingAgents
 import Providers
 
 /// App state. A session starts only on the user's own press, on the voice button, by sending a request or with the shortcut,
@@ -54,8 +53,6 @@ import Providers
     @Published private(set) var foundKey = false
     private var shellKey: String?
     let keys = KeyCheck()
-    /// The coding agents' open sessions when they were last looked for. Nil until then.
-    @Published private(set) var agentSessions: (sessions: [OpenSession], problems: [String])?
     let history = TaskHistory()
     let updates: UpdateCheck
 
@@ -79,6 +76,8 @@ import Providers
     private(set) lazy var board = ServiceBoard(model: self)
     /// The same for the voice model.
     private(set) lazy var voices = VoiceBoard(model: self)
+    /// The sessions of the coding agents.
+    private(set) lazy var agents = AgentBoard(model: self)
     /// There is something to turn the user's voice into words. Without it every way into voice is off.
     @Published private(set) var canSpeak = false
     /// How the checked model names places in a picture.
@@ -114,12 +113,6 @@ import Providers
         live?.apply(next)
         // The connection that is held ready carries the instructions.
         if hasNewInstructions { warmUp() }
-    }
-
-    func lookForAgentSessions() async {
-        guard preferences.codingAgents else { return }
-        let found = await backend.openAgents()
-        if agentSessions.map({ $0 != found }) ?? true { agentSessions = found }
     }
 
     /// Takes over the settings file after an editor or the JSON page saved it.

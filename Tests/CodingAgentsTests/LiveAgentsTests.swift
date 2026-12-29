@@ -25,3 +25,27 @@ struct LiveAgentsTests {
         await agents.close()
     }
 }
+
+/// Only looks, so it needs no session of its own: `OVC_LIVE_SHELF=1 swift test --filter LiveShelfTests`. It prints no titles.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["OVC_LIVE_SHELF"] != nil))
+struct LiveShelfTests {
+    @Test func listsWhatIsThere() async throws {
+        let agents = CodingAgents(), clock = ContinuousClock()
+        var open: [AgentApp: AgentListing] = [:]
+        for _ in 0..<2 { print("open", await clock.measure { open = await agents.open() }) }
+        for app in AgentApp.allCases {
+            var past = AgentListing()
+            let took = await clock.measure { past = await agents.past(app, limit: 50) }
+            print(app, "open", open[app]?.sessions.map { "\($0.place), \($0.state)" } ?? [], open[app]?.problem ?? "", "earlier", past.sessions.count, past.hasMore, past.problem ?? "", took)
+            #expect(Set(past.sessions.map(\.id)).count == past.sessions.count)
+            guard let id = (open[app]?.sessions.first ?? past.sessions.first)?.id else { continue }
+            var talk = AgentConversation()
+            let read = await clock.measure { talk = await agents.conversation(id) }
+            print(app, "read", talk.lines.count, "lines", talk.problem ?? "", talk.refusal != nil, talk.opensIn ?? "-", talk.command != nil, read)
+            #expect(talk.problem == nil)
+        }
+        var text = ""
+        let took = await clock.measure { text = await agents.list() }
+        print("for the model", text.count, "characters", text.split(separator: "\n").count, "lines", took)
+    }
+}

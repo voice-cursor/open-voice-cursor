@@ -6,6 +6,8 @@ import Foundation
 struct Codex: Sendable {
     let programs: Programs
     let home: URL
+    /// The Codex app is there to show a session.
+    var hasApp = false
     private static let queue = DispatchQueue(label: "codex", qos: .userInitiated, attributes: .concurrent)
 
     static var standardHome: URL {
@@ -57,6 +59,21 @@ struct Codex: Sendable {
         }
         let open = Set(elsewhere.map(\.id))
         return elsewhere + inService.filter { !open.contains($0.id) }
+    }
+
+    /// The last used first, and whether there are more.
+    func history(limit: Int, without open: Set<String>) async throws -> (sessions: [AgentSession], hasMore: Bool) {
+        try await ownServer { rpc in
+            var found = [AgentSession](), cursor: String?
+            repeat {
+                var wanted: [String: Any] = ["limit": 50, "sortKey": "updated_at", "currentAccountOnly": true, "modelProviders": [String]()]
+                if let cursor { wanted["cursor"] = cursor }
+                let page = try rpc.call("thread/list", wanted)
+                found += page["data"].array.compactMap { CodexThread.session($0, status: .closed, host: .nowhere) }.filter { !open.contains($0.id) }
+                cursor = page["nextCursor"].string
+            } while found.count < limit && cursor != nil
+            return (Array(found.prefix(limit)), found.count > limit || cursor != nil)
+        }
     }
 
     private func serviceSessions(own: Set<String>) async throws -> [AgentSession] {
@@ -111,7 +128,10 @@ struct Codex: Sendable {
     // MARK: Writing
 
     func send(_ text: String, to session: AgentSession) async throws -> AgentDelivery {
-        guard session.host == .service else { return try await queue(text, for: session.id) }
+        if session.host == .nowhere {
+            guard !hasApp else { return try await hold(text, for: session.id) }
+            if !FileManager.default.fileExists(atPath: socket.path) { try await startService() }
+        } else if session.host != .service { return try await queue(text, for: session.id) }
         return try await service { rpc in
             let message: [String: Any] = ["threadId": session.id, "input": Self.input(text)]
             if session.status == .closed { try rpc.call("thread/resume", ["threadId": session.id, "excludeTurns": true]) }
@@ -133,6 +153,13 @@ struct Codex: Sendable {
     }
 
     private static func input(_ text: String) -> [[String: Any]] { [["type": "text", "text": text, "text_elements": [Any]()]] }
+
+    /// Leaves the message in the queue of a session nobody has open. The app runs it once it shows the session.
+    private func hold(_ text: String, for id: String) async throws -> AgentDelivery {
+        guard let program = programs.program(.codex) else { throw AgentFailure.notInstalled(.codex) }
+        guard try await programs.run(program, ["queue", "--thread", id, "--message", text], seconds: 15).status == 0 else { return .refused("Codex did not take the message") }
+        return .queued
+    }
 
     /// The program that has the session open picks the message up by itself.
     private func queue(_ text: String, for id: String) async throws -> AgentDelivery {

@@ -38,6 +38,8 @@ struct Programs: Sendable {
     func program(_ app: AgentApp) -> URL? {
         switch app {
         case .codex: installed("codex") ?? Self.codexInApp
+        // Orca brings its command along and is asked in its own way.
+        case .orca: nil
         case .claude: claudeInApp ?? installed("claude") ?? Self.newestClaude(in: Self.claudeFolder)
         }
     }

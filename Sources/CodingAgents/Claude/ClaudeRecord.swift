@@ -32,6 +32,13 @@ enum ClaudeRecord {
         return rows.filter { !$0.isMissing }
     }
 
+    /// The lines at the start of the file. A last line that was cut off is left out.
+    static func lines(of record: URL, first count: Int) -> [JSON] {
+        guard let file = try? FileHandle(forReadingFrom: record) else { return [] }
+        defer { try? file.close() }
+        return ((try? file.read(upToCount: count)) ?? Data()).split(separator: 0x0A).map { JSON(data: $0) }.filter { !$0.isMissing }
+    }
+
     private static func userText(_ row: JSON) -> String? {
         let origin = row["origin"], content = row["message"]["content"]
         let text = origin["body"].string ?? content.string ?? content.array.filter { $0["type"].string == "text" }.compactMap { $0["text"].string }.joined(separator: "\n")

@@ -38,6 +38,28 @@ import Providers
     func shutdown() async { shutdowns += 1 }
 }
 
+@MainActor final class FakeShelf: AgentShelf {
+    var listings: [AgentApp: AgentListing] = [:]
+    var earlier: [AgentApp: [AgentSummary]] = [:]
+    var talk = AgentConversation()
+    var isRefused = false
+    private(set) var asked = 0
+    private(set) var messages: [String] = []
+    func open() async -> [AgentApp: AgentListing] { asked += 1; return listings }
+    func past(_ app: AgentApp, limit: Int) async -> AgentListing {
+        let all = earlier[app] ?? []
+        return AgentListing(Array(all.prefix(limit)), hasMore: all.count > limit)
+    }
+    func conversation(_ id: String) async -> AgentConversation { talk }
+    func message(_ text: String, to id: String) async -> (isSent: Bool, words: String) {
+        if isRefused { return (false, "not sent: it is busy") }
+        messages.append("\(id) \(text)")
+        return (true, "arrived in “Fix”")
+    }
+    func stop(_ id: String) async -> String { "stopped" }
+    func show(_ id: String) async {}
+}
+
 extension [Permission: Bool] {
     static let execute: Self = [.screen: true, .accessibility: true]
     static let executeAndTalk = execute.merging([.microphone: true]) { $1 }
@@ -139,8 +161,8 @@ extension [Permission: Bool] {
     }
     var release: Release?
     private(set) var releaseCalls = 0
-    var agents: (sessions: [OpenSession], problems: [String]) = ([], [])
-    func openAgents() async -> (sessions: [OpenSession], problems: [String]) { agents }
+    let shelf = FakeShelf()
+    var agents: any AgentShelf { shelf }
 
     func latestRelease() async throws -> Release {
         releaseCalls += 1

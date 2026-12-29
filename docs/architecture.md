@@ -90,6 +90,11 @@ With **Tools → Coding Agents** on, the model has four more commands: `agents`,
 | Codex in a terminal | Codex's background service | the same | `turn/start`, or `turn/steer` while it works |
 | Codex in an app or an editor | the lock its program holds on the session | a short-lived `codex app-server` | `codex queue` |
 | Claude Code, anywhere | `claude agents --json` | its record in `~/.claude/projects` | SendMessage of `claude mcp serve` |
+| Codex, not open | `thread/list` of a short-lived `codex app-server` | the same | `codex queue`, or `turn/start` without the Codex app |
+| Claude Code, not open | the records in `~/.claude/projects` | the record | not possible |
+| An agent in Orca | `orca agent list`, only while Orca runs | `orca agent read` | `orca agent send`, for chats only |
+
+The Agents page uses the same module through `AgentShelf`, without a model: `AgentBoard` keeps the lists for it. It looks for open sessions every 5 seconds and for earlier ones every minute, and only while its window is visible.
 
 - A session is looked up again for everything done with it. A ref that fits two sessions reaches none.
 - A session that waits for an approval, or whose state is unknown, gets no message: it could be taken as the answer. An approval in a Codex app or editor cannot be seen from outside.
@@ -102,7 +107,7 @@ With **Tools → Coding Agents** on, the model has four more commands: `agents`,
 | --- | --- |
 | What the model is told | `LiveEngine/Model/EngineInstructions.swift`. Measure it with [Benchmarks](../Benchmarks/README.md) |
 | A command the model can send | `LiveExecution/Commands/DesktopStep.swift`, then `LiveEngine/Session/EngineSubmission.swift` and the prompt |
-| A coding agent | `CodingAgents/AgentSession.swift` and a folder beside `Codex/` and `Claude/` |
+| A coding agent | `CodingAgents/AgentSession.swift` and a folder beside `Codex/`, `Claude/` and `Orca/` |
 | A model service | `Providers/Models/ModelService.swift` |
 | A model's price | `Providers/Models/ModelPrice.swift` |
 | A voice service | `Providers/Speech/VoiceService.swift` and `VoiceDialects.swift` |

@@ -139,11 +139,25 @@ Passing is not the same as finishing a task. With version 0.2.0 `qwen3-vl:8b-ins
 
 ## Coding agents
 
-Turn on **Tools → Coding Agents** and open Codex or Claude Code as you always do. The page lists the sessions that are open on this Mac and what each one is doing. Then ask, for example:
+Turn on **Tools → Coding Agents** and use Codex, Claude Code or Orca as you always do. Then ask, for example:
 
 - “What are my agents doing?”
 - “Tell the Claude in the billing project to run the tests before it commits.”
 - “Have Codex fix the login page in the web app project.”
+
+**Agents** in the bar on the left shows the sessions themselves, with a tab for each agent:
+
+| | Shows |
+| --- | --- |
+| **Open** | Sessions a program has open now |
+| **Active** | Those that work or wait for you |
+| **All** | The earlier ones as well, by day |
+
+Click a session to read what was said last, send it a message, stop it, or bring up its app.
+
+- A session of Codex that is not open keeps your message until its app opens it. Without the Codex app it goes on in Codex's background service.
+- Claude Code takes no message for a session that is not open. **Copy Resume Command** gives you the command that opens it again in a terminal.
+- Orca has to be running. It passes messages to its chats, not to agents in its terminals. Agents it runs on other computers are not shown.
 
 Claude Code needs version 2.1.145 or later (`claude update`). A new task goes to the Codex or Claude app if you have it. Otherwise it runs in Codex's background service or in a background session of Claude Code. Sessions in an app, and Claude Code in a terminal, can only be stopped in their own window.
 

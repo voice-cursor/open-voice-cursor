@@ -2,17 +2,25 @@ import Foundation
 
 /// A coding agent this Mac can run.
 public enum AgentApp: String, CaseIterable, Sendable {
-    case codex, claude
+    case codex, claude, orca
 
-    public var name: String { self == .codex ? "Codex" : "Claude Code" }
+    public var name: String {
+        switch self {
+        case .codex: "Codex"
+        case .claude: "Claude Code"
+        case .orca: "Orca"
+        }
+    }
 }
 
-/// One open conversation with a coding agent.
+/// One conversation with a coding agent.
 struct AgentSession: Sendable, Equatable {
     enum Status: String, Sendable {
         case working, idle
         case waitingForApproval = "waiting for the user's approval"
         case waitingForAnswer = "waiting for an answer"
+        /// Blocked or waiting, and it does not say for what.
+        case waitingForUser = "waiting for the user"
         /// Not open anywhere, but still there to read and to go on with.
         case closed
         case unknown = "state unknown"
@@ -25,6 +33,10 @@ struct AgentSession: Sendable, Equatable {
         /// A program that runs a Codex of its own, by its name when it is known.
         case program(String?)
         case terminal, background, claudeApp
+        /// One of the agents in an Orca workspace.
+        case orca(agent: String, isChat: Bool)
+        /// Only its record is there.
+        case nowhere
     }
 
     let app: AgentApp
@@ -48,6 +60,8 @@ struct AgentSession: Sendable, Equatable {
         case .terminal: "\(app.name) in a terminal"
         case .background: "\(app.name) in the background"
         case .claudeApp: "\(app.name) in the Claude app"
+        case .orca(let agent, let isChat): "\(agent) \(isChat ? "chat" : "terminal") in Orca"
+        case .nowhere: "\(app.name), not open"
         }
     }
 }

@@ -25,10 +25,22 @@ enum AgentRules {
 
     /// Why a session gets no message now. Words sent to one that waits for an approval could be taken as the answer.
     static func refusal(for session: AgentSession) -> String? {
-        switch session.status {
+        if case .orca(_, isChat: false) = session.host { return "Orca passes messages to its chats only, and this one runs in a terminal of Orca" }
+        if session.app == .claude, session.host == .nowhere { return "it is not open. It can be opened again in a terminal with: claude --resume \(session.id)" }
+        return switch session.status {
         case .waitingForApproval: "it is waiting for the user's approval, which only the user can give, in \(session.place)"
+        case .waitingForUser: "it is waiting for the user, perhaps for an approval, in \(session.place)"
         case .unknown: "its state cannot be read, so it may be waiting for an approval"
         case .working, .idle, .waitingForAnswer, .closed: nil
+        }
+    }
+
+    /// Orca's agents that the model does not see already as sessions of Codex or Claude Code. Those in a terminal are, and
+    /// they take messages that way.
+    static func onlyInOrca(_ agents: [AgentSession], beside own: [AgentSession]) -> [AgentSession] {
+        agents.filter { agent in
+            guard case .orca(_, isChat: true) = agent.host else { return false }
+            return !own.contains { $0.host == .program("Orca") && $0.title == agent.title && $0.folder == agent.folder }
         }
     }
 
@@ -36,7 +48,8 @@ enum AgentRules {
     static func stopRefusal(for session: AgentSession) -> String? {
         switch session.host {
         case .service, .background: nil
-        case .program, .terminal, .claudeApp: "\(session.place) can only be stopped in its own window"
+        case .nowhere: "it is not open"
+        case .program, .terminal, .claudeApp, .orca: "\(session.place) can only be stopped in its own window"
         }
     }
 }

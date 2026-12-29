@@ -51,6 +51,6 @@ import Providers
     func saveKey(_ key: String, for service: ModelService)
     func deleteKey(_ service: ModelService)
     /// The Codex and Claude Code sessions that are open on this Mac, and why some may be missing.
-    func openAgents() async -> (sessions: [OpenSession], problems: [String])
+    var agents: any AgentShelf { get }
     func latestRelease() async throws -> Release
 }

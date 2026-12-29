@@ -389,20 +389,6 @@ import XCTest
         place.page = .tool(Tool.agents.id)
         XCTAssertEqual(Tool.agents.state(model.preferences), .off, "the user turns it on")
         try draw(model, place, "tool-agents")
-        await model.lookForAgentSessions()
-        XCTAssertNil(model.agentSessions, "nothing is looked for while it is off")
-        model.change { $0.codingAgents = true }
-        XCTAssertEqual(Tool.agents.state(model.preferences), .on)
-        await model.lookForAgentSessions()
-        try draw(model, place, "tool-agents-none")
-        backend.agents = ([
-            OpenSession(id: "codex:1", title: "Fix the login test", folder: "~/code/web", place: "Codex in a terminal", state: .working),
-            OpenSession(id: "claude:2", title: "Move billing to the new API", folder: "~/code/billing", place: "Claude Code in a terminal", state: .needsApproval),
-            OpenSession(id: "codex:3", title: "Clean up old jobs", folder: "~/code/jobs", place: "Codex in ChatGPT", state: .idle),
-        ], [])
-        await model.lookForAgentSessions()
-        XCTAssertEqual(model.agentSessions?.sessions.count, 3)
-        try draw(model, place, "tool-agents-on")
         model.change { $0.codingAgents = false }
         place.page = .home
         backend.grants = .executeAndTalk
@@ -412,6 +398,54 @@ import XCTest
         await model.open(.voice)
         place.draft = "Rename the screenshots by date"
         try draw(model, place, "home-running")
+    }
+
+    func testDrawsTheAgents() async throws {
+        let backend = FakeBackend(grants: .execute), model = await connectedModel(backend), place = BenchPlace(), board = model.agents
+        place.page = .agents
+        try draw(model, place, "agents-off")
+        await board.lookForOpen()
+        XCTAssertNil(board.open, "nothing is looked for while it is off")
+        XCTAssertEqual(backend.shelf.asked, 0)
+        model.change { $0.codingAgents = true }
+        func session(_ id: Int, _ app: AgentApp, _ title: String, _ folder: String, _ place: String, _ state: AgentSummary.State, hours: Double) -> AgentSummary {
+            AgentSummary(id: "\(app.rawValue):\(id)", app: app, title: title, folder: folder, place: place, state: state, updated: Date().addingTimeInterval(-hours * 3_600))
+        }
+        backend.shelf.listings = [
+            .codex: AgentListing([session(1, .codex, "Fix the login test", "~/code/web", "Codex in a terminal", .working, hours: 0),
+                                  session(2, .codex, "Move billing to the new API", "~/code/billing", "Codex in a terminal", .needsApproval, hours: 0.1),
+                                  session(3, .codex, "Clean up old jobs", "~/code/jobs", "Codex in ChatGPT", .idle, hours: 1)]),
+            .claude: AgentListing([session(4, .claude, "Write the release notes", "~/code/web", "Claude Code in a terminal", .idle, hours: 1)]),
+            .orca: AgentListing([session(5, .orca, "Compare the two parsers", "~/code/parser", "Codex chat in Orca", .idle, hours: 80)]),
+        ]
+        backend.shelf.earlier[.codex] = (0..<60).map { session(100 + $0, .codex, ["Explain the cache", "Rename the settings", "Draft the migration"][$0 % 3], "~/code/web", "Codex, not open", .closed, hours: 20 + 9 * Double($0)) }
+        await board.lookForOpen()
+        await board.lookForPast(.codex)
+        XCTAssertEqual(board.sessions(.codex).count, 53)
+        try draw(model, place, "agents")
+        await board.lookForPast(.codex, more: true)
+        XCTAssertEqual(board.sessions(.codex).count, 63)
+        XCTAssertEqual(board.past[.codex]?.hasMore, false)
+        XCTAssertEqual(board.sessions(.codex).filter(AgentFilter.active.takes).map(\.title), ["Fix the login test", "Move billing to the new API"])
+        XCTAssertEqual(board.sessions(.codex).filter(AgentFilter.open.takes).count, 3)
+        XCTAssertEqual(board.sessions(.codex).filter { $0.matches("login web") }.count, 1)
+        place.agent = .orca
+        try draw(model, place, "agents-orca")
+
+        backend.shelf.talk = AgentConversation([.init(.user, "The login test fails on CI. Fix it."), .init(.action, "Command swift test --filter Login (completed)"),
+            .init(.agent, "The test waited for a fixed time. It now waits for the page itself, and passes ten times in a row."), .init(.user, "Good. Run the whole suite."),
+            .init(.action, "Command swift test (inProgress)")], canStop: true, opensIn: "ChatGPT")
+        await board.read("codex:1")
+        let sent = await board.send(" Commit it ", to: "codex:1")
+        XCTAssertTrue(sent)
+        XCTAssertEqual(backend.shelf.messages, ["codex:1 Commit it"])
+        place.page = .agent("codex:1")
+        XCTAssertEqual(place.title, "Agents")
+        try draw(model, place, "agent")
+        backend.shelf.isRefused = true
+        let refused = await board.send("More", to: "codex:1")
+        XCTAssertFalse(refused, "the words stay in the field")
+        XCTAssertEqual(board.news["codex:1"], "Not sent: it is busy.")
     }
 
     func testDrawsTasks() async throws {

@@ -61,6 +61,8 @@ struct Workbench: View {
         case .home: HomePage(model: model, place: place, actions: actions)
         case .tasks: TasksPage(history: model.history, place: place)
         case .task(let id): TaskPage(model: model, history: model.history, place: place, id: id, again: actions.send)
+        case .agents: AgentsPage(model: model, place: place, board: model.agents)
+        case .agent(let id): AgentPage(id: id, place: place, board: model.agents)
         case .tools: ToolsPage(model: model, place: place)
         case .tool(let id): if let tool = Tool.all.first(where: { $0.id == id }) { ToolPage(tool: tool, model: model, place: place) }
         case .settings: SettingsView(model: model, place: place, showRecordings: actions.showRecordings)
@@ -71,6 +73,7 @@ struct Workbench: View {
         VStack(spacing: 4) {
             RailButton(symbol: "house", name: "Home", isOn: place.page == .home) { place.page = .home }
             RailButton(symbol: "list.bullet", name: "Tasks", isOn: place.title == "Tasks") { place.page = .tasks }
+            RailButton(symbol: "terminal", name: "Agents", isOn: place.title == "Agents") { place.page = .agents }
             RailButton(symbol: "puzzlepiece.extension", name: "Tools", isOn: place.title == "Tools") { place.page = .tools }
             Spacer()
             RailButton(symbol: "chevron.left.forwardslash.chevron.right", name: "Source on GitHub", isOn: false) { NSWorkspace.shared.open(Bench.repository) }

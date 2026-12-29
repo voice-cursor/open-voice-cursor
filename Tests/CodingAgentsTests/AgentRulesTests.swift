@@ -53,11 +53,17 @@ struct AgentRulesTests {
         #expect(try CodingAgents.folder("/tmp").path == "/tmp")
     }
 
-    @Test func theUserSeesOnlyWhatIsOpen() throws {
-        var session = AgentSession(app: .codex, id: "0199-abc", title: "Use sk-abcdefghijklmnop", folder: NSHomeDirectory() + "/code", status: .waitingForApproval, host: .service, started: Date())
-        let shown = try #require(OpenSession(session))
-        #expect(shown == OpenSession(id: "codex:0199-abc", title: "Use [hidden]", folder: "~/code", place: "Codex in a terminal", state: .needsApproval))
-        session.status = .closed
-        #expect(OpenSession(session) == nil)
+    @Test func theUserSeesASessionInPlainWords() {
+        let session = AgentSession(app: .codex, id: "0199-abc", title: "Use sk-abcdefghijklmnop", folder: NSHomeDirectory() + "/code", status: .waitingForApproval, host: .service, started: Date(timeIntervalSince1970: 5))
+        #expect(AgentSummary(session) == AgentSummary(id: "codex:0199-abc", app: .codex, title: "Use [hidden]", folder: "~/code", place: "Codex in a terminal",
+                                                      state: .needsApproval, updated: Date(timeIntervalSince1970: 5)))
+    }
+
+    @Test func whatIsNotOpenIsListedApart() {
+        let text = AgentText.list([session()], past: [session(.claude, "e1e3ca41-7730", status: .closed, host: .nowhere)], notes: [])
+        let lines = text.split(separator: "\n")
+        #expect(lines.count == 4 && lines[2] == "Not open now, used in the last days:" && lines[3].contains("Claude Code, not open"))
+        #expect(AgentRules.refusal(for: session(.claude, "e1", status: .closed, host: .nowhere))?.contains("claude --resume e1") == true)
+        #expect(AgentRules.refusal(for: session(status: .closed, host: .nowhere)) == nil, "Codex takes it into its queue")
     }
 }

@@ -59,20 +59,20 @@ struct Tool: Identifiable, Equatable {
         source: .store(nil))
 
     static let agents = Tool(
-        id: "agents", name: "Coding Agents", summary: "Talks to your open Codex and Claude Code sessions.", symbol: "terminal",
-        facts: [Fact(name: "Works with", value: "Codex, Claude Code"), Fact(name: "Made by", value: "Open Voice Cursor"),
+        id: "agents", name: "Coding Agents", summary: "Talks to your Codex, Claude Code and Orca sessions.", symbol: "terminal",
+        facts: [Fact(name: "Works with", value: "Codex, Claude Code, Orca"), Fact(name: "Made by", value: "Open Voice Cursor"),
                 Fact(name: "Category", value: "Development"), Fact(name: "Installs from", value: "Built in")],
         about: """
             Ask what your coding agents are doing, pass a message on, or hand out a new task, all by voice. Open Voice Cursor \
             reaches the sessions directly, in a terminal, an editor or a desktop app. Their windows can stay where they are.
             """,
         abilities: [
-            Point(symbol: "list.bullet.rectangle", title: "See how far they are", words: "Which sessions are open, which are working, and what each one did last."),
+            Point(symbol: "list.bullet.rectangle", title: "See how far they are", words: "Which sessions are open, which are working, and what each one did last. The Agents page lists them all."),
             Point(symbol: "arrowshape.turn.up.right", title: "Pass a message on", words: "Your words go into the session you name, also while it is working."),
             Point(symbol: "plus.rectangle.on.rectangle", title: "Hand out a task", words: "Starts a new session in the project you name, or stops one that runs."),
         ],
         steps: ["Turn on the switch at the top of this page.",
-                "Open Codex or Claude Code as you always do.",
+                "Use Codex, Claude Code or Orca as you always do. The Agents page shows their sessions.",
                 "Say “What are my agents doing?” or “Tell Claude to run the tests again”."],
         access: """
             While this is on and you ask about a session, its name, folder and latest messages go to your model service, with what \

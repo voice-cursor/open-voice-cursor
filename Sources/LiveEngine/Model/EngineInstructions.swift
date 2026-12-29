@@ -16,8 +16,8 @@ nonisolated enum EngineInstructions {
     }
 
     private static let agents = """
-    ["agents"] lists the open Codex and Claude Code sessions on this Mac, whichever terminal or app they are
-    in. ["agents","ref"] reads what was said and done last in one of them; more refs in the same command read
+    ["agents"] lists the open Codex, Claude Code and Orca sessions on this Mac, whichever terminal or app they
+    are in, and a few used lately that are not open. ["agents","ref"] reads what was said and done last in one of them; more refs in the same command read
     several at once. ["agentSend","ref","words"] gives a session a message from the user: their own words with
     every condition they set, and none of yours. It cannot be taken back, so send it once they have finished
     saying it. ["agentStart","codex","task","folder"] or the same with "claude" gives a new session a task.

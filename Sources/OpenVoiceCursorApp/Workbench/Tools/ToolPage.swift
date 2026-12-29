@@ -6,7 +6,6 @@ struct ToolPage: View {
     let tool: Tool
     @ObservedObject var model: AppModel
     @ObservedObject var place: BenchPlace
-    @State private var isAboutOpen = false
 
     var body: some View {
         ScrollView {
@@ -15,37 +14,15 @@ struct ToolPage: View {
                     .buttonStyle(.plain).foregroundStyle(Bench.muted)
                     .accessibilityLabel("Back to Tools")
                 header
-                if tool.id == Tool.agents.id {
-                    AgentSessions(model: model)
-                    more
-                    if isAboutOpen { about }
-                } else {
-                    facts
-                    about
-                }
+                facts
+                if tool.id == Tool.agents.id { Button("Show the Sessions") { place.page = .agents }.buttonStyle(BenchMainButton()) }
+                about
             }
             .padding(.horizontal, 32)
             .padding(.vertical, 24)
             .frame(maxWidth: 784, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-    }
-
-    /// A tool in daily use shows what it is doing first, and what it is on request.
-    private var more: some View {
-        Button { isAboutOpen.toggle() } label: {
-            HStack(spacing: 8) {
-                Image(systemName: isAboutOpen ? "chevron.down" : "chevron.right").font(.system(size: 11, weight: .semibold)).frame(width: 12)
-                Text("About this tool").font(Bench.strong)
-                Text("What it does and what it can access").foregroundStyle(Bench.muted)
-                Spacer()
-            }
-            .padding(.top, 18)
-            .overlay(alignment: .top) { Bench.line.frame(height: 1) }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityValue(isAboutOpen ? "Open" : "Closed")
     }
 
     @ViewBuilder private var about: some View {

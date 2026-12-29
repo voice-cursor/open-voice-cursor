@@ -40,7 +40,7 @@ extension EngineDesktop {
         case .stop(let ref): await desk.stop(ref)
         case .start(let app, let task, let folder):
             if let app = AgentApp(rawValue: app) { await desk.start(app, task: task, folder: folder) } else {
-                "not done: the agents are \(AgentApp.allCases.map(\.rawValue).joined(separator: " and "))"
+                "not done: the agents are codex and claude"
             }
         }
     }
