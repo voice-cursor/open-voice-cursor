@@ -8,10 +8,7 @@ nonisolated enum EngineInstructions {
     static let base = whole(with: "")
     private static let withAgents = whole(with: agents)
 
-    static func text(_ settings: EngineSettings) -> String {
-        guard settings.codingAgents else { return base }
-        return settings.agentComputers.isEmpty ? withAgents : whole(with: agents + others(settings.agentComputers))
-    }
+    static func text(_ settings: EngineSettings) -> String { settings.codingAgents ? withAgents : base }
 
     private static func whole(with agents: String) -> String {
         template.replacingOccurrences(of: "{hotkeys}", with: EngineSystemShortcut.names.joined(separator: ", "))
@@ -34,15 +31,6 @@ nonisolated enum EngineInstructions {
     passed on, the task is done once it has arrived or is queued; do not wait for the answer.
 
     """
-
-    private static func others(_ computers: [String]) -> String {
-        """
-        The list also has the sessions on the user's other computers, which are reached over ssh: \(computers.joined(separator: ", ")).
-        Their refs end with @ and the computer, and everything above works on them the same way. A folder there is
-        written with the computer in front, such as \(computers[0]):~/project, also to start a session in it.
-
-        """
-    }
 
     private static let template = """
     You operate the user's Mac for them. You see a picture of the screen and reply with commands that the host

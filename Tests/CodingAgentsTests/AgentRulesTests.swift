@@ -47,24 +47,9 @@ struct AgentRulesTests {
         #expect(AgentText.list([], notes: ["Codex could not be read."]).hasSuffix("(none open)\nCodex could not be read."))
     }
 
-    @Test func aRefNamesItsComputer() {
-        let here = session(), there = session().on("devbox", home: "/work"), both = [here, there]
-        #expect(there.ref == "codex:c1b26852@devbox" && there.folder == "devbox:~/app" && there.place == "Codex in a terminal on devbox")
-        #expect(AgentRules.find("codex:c1b26852@DevBox", in: both) == .one(there))
-        #expect(AgentRules.find("codex:c1b26852", in: both) == .one(here))
-        #expect(AgentRules.find("c1b26852@other", in: both) == .none)
-        #expect(AgentRules.computer(of: "claude:e1e3ca41@me@10.0.0.2") == "me@10.0.0.2")
-        #expect(session().on("devbox", home: "/wo").folder == "devbox:/work/app")
-    }
-
-    @Test func aFolderCanBeOnAnotherComputer() {
-        #expect(AgentRules.place("devbox:~/app", among: ["devbox"]) == ("devbox", "~/app"))
-        #expect(AgentRules.place("devbox:", among: ["devbox"]) == ("devbox", "~"))
-        #expect(AgentRules.place("other:~/app", among: ["devbox"]) == (nil, "other:~/app"))
-    }
-
-    @Test func aComputersNameIsNeverAnOption() {
-        #expect(AgentRules.host(" ssh me@devbox.local ") == "me@devbox.local")
-        for typed in ["", "-oProxyCommand=x", "ssh -v devbox", "a b", "a;b", "$(x)"] { #expect(AgentRules.host(typed) == nil) }
+    @Test func aFolderMustBeThere() throws {
+        #expect(throws: AgentFailure.self) { try CodingAgents.folder("app") }
+        #expect(throws: AgentFailure.self) { try CodingAgents.folder("/nonexistent/app") }
+        #expect(try CodingAgents.folder("/tmp").path == "/tmp")
     }
 }

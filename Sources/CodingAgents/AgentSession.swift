@@ -37,15 +37,11 @@ struct AgentSession: Sendable, Equatable {
     var updated: Date?
     /// Where a Claude Code session takes messages.
     var mailbox: String?
-    /// The other computer it is on, by the name the user gives to ssh. Nil for this Mac.
-    var computer: String?
 
     /// How the model names it.
-    var ref: String { "\(app.rawValue):\(app == .codex ? id.suffix(8) : id.prefix(8))" + (computer.map { "@\($0)" } ?? "") }
+    var ref: String { "\(app.rawValue):\(app == .codex ? id.suffix(8) : id.prefix(8))" }
 
-    var place: String { window + (computer.map { " on \($0)" } ?? "") }
-
-    private var window: String {
+    var place: String {
         switch host {
         case .service: "\(app.name) in a terminal"
         case .program(let name): name.map { "\(app.name) in \($0)" } ?? "\(app.name) in another app"
@@ -53,18 +49,6 @@ struct AgentSession: Sendable, Equatable {
         case .background: "\(app.name) in the background"
         case .claudeApp: "\(app.name) in the Claude app"
         }
-    }
-}
-
-extension AgentSession {
-    /// The same session as one of that computer, with its folder the way the user would write it.
-    func on(_ computer: String?, home: String) -> AgentSession {
-        guard let computer else { return self }
-        var session = self
-        session.computer = computer
-        let isAtHome = !home.isEmpty && (folder == home || folder.hasPrefix(home + "/"))
-        session.folder = computer + ":" + (isAtHome ? "~" + folder.dropFirst(home.count) : folder)
-        return session
     }
 }
 
@@ -100,7 +84,7 @@ struct AgentFailure: Error, Equatable {
     let message: String
     init(_ message: String) { self.message = message }
 
-    static func notInstalled(_ app: AgentApp) -> AgentFailure { .init("\(app.name) is not installed, or was not found.") }
+    static func notInstalled(_ app: AgentApp) -> AgentFailure { .init("\(app.name) is not installed on this Mac, or was not found.") }
     static let timedOut = AgentFailure("It did not answer in time.")
     static let closed = AgentFailure("The connection closed.")
 }

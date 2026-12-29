@@ -10,11 +10,10 @@ extension EngineDesktop {
             receipts.append("\(line) not done: the user has not turned on Coding Agents in Tools")
             return
         }
-        let desk = agents, computers = settings.agentComputers, pending = "\(line) under way", index = receipts.count
+        let desk = agents, pending = "\(line) under way", index = receipts.count
         let wait = Wait()
         receipts.append(pending)
         Task {
-            await desk.use(computers)
             let result = "\(line): \(await Self.answer(command, desk))"
             wait.isDone = true
             if !wait.isGivenUp, receipts.indices.contains(index), receipts[index] == pending {

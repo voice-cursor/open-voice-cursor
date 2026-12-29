@@ -1,6 +1,6 @@
 # Architecture
 
-Open Voice Cursor is one native macOS app in Swift. It uses Apple frameworks and the Swift standard library, with no third-party packages, no backend and no helper process of its own. With Coding Agents on it runs the user's `codex`, `claude` and `ssh`.
+Open Voice Cursor is one native macOS app in Swift. It uses Apple frameworks and the Swift standard library, with no third-party packages, no backend and no helper process of its own. With Coding Agents on it runs the user's `codex` and `claude`.
 
 ## Modules
 
@@ -86,14 +86,13 @@ With **Tools → Coding Agents** on, the model has four more commands: `agents`,
 
 | Session | Found through | Read through | Message sent through |
 | --- | --- | --- | --- |
-| Codex in a terminal | Codex's background service, through `codex app-server proxy` | the same | `turn/start`, or `turn/steer` while it works |
+| Codex in a terminal | Codex's background service | the same | `turn/start`, or `turn/steer` while it works |
 | Codex in an app or an editor | the lock its program holds on the session | a short-lived `codex app-server` | `codex queue` |
 | Claude Code, anywhere | `claude agents --json` | its record in `~/.claude/projects` | SendMessage of `claude mcp serve` |
 
 - A session is looked up again for everything done with it. A ref that fits two sessions reaches none.
 - A session that waits for an approval, or whose state is unknown, gets no message: it could be taken as the answer. An approval in a Codex app or editor cannot be seen from outside.
 - For Claude Code, *arrived* means that the message is in the session's own record. For Codex it means that a turn began with it.
-- `Computer` runs the same short shell scripts on this Mac and, through the user's own `ssh`, on each computer the user added. Nothing is installed there. One connection is kept open for a minute, so only the first command signs in. A computer that cannot be reached is reported and does not hide the sessions of the others.
 - The locks and Claude Code's session files are not public interfaces and can change with a new version. What cannot be read is reported to the model as unreadable, not as empty.
 
 ## Common changes

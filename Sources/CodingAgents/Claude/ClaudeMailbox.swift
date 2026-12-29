@@ -1,16 +1,16 @@
 import Foundation
 
-/// The one `claude mcp serve` of a computer during a live session. Only its SendMessage tool is ever called. It is kept between messages:
+/// The one `claude mcp serve` of a live session. Only its SendMessage tool is ever called. It is kept between messages:
 /// starting it takes most of the time that sending one does.
 final class ClaudeMailbox: @unchecked Sendable {
     /// Guards everything below.
     private let queue = DispatchQueue(label: "claude-mailbox", qos: .userInitiated)
-    private var open: (wire: LineWire, rpc: RPC)?
+    private var open: (wire: ProcessWire, rpc: RPC)?
 
     /// Nil when the message was taken, else why not.
-    func send(_ text: String, to address: String, on computer: Computer) async throws -> String? {
+    func send(_ text: String, to address: String, program: URL, environment: [String: String]) async throws -> String? {
         try await queue.run { [self] in
-            let rpc = try connect(computer)
+            let rpc = try connect(program, environment)
             do {
                 let answer = try rpc.call("tools/call", ["name": "SendMessage", "arguments": [
                     "to": "uds:\(address)", "summary": "Message from the user", "message": text]])
@@ -24,9 +24,9 @@ final class ClaudeMailbox: @unchecked Sendable {
 
     func close() { queue.async { [self] in open = nil } }
 
-    private func connect(_ computer: Computer) throws -> RPC {
+    private func connect(_ program: URL, _ environment: [String: String]) throws -> RPC {
         if let open, open.wire.isRunning { return open.rpc }
-        let wire = LineWire(try computer.open(#"exec "$claude" mcp serve"#, seconds: 15)), rpc = RPC(wire)
+        let wire = try ProcessWire(program, ["mcp", "serve"], environment: environment, seconds: 15), rpc = RPC(wire)
         try rpc.call("initialize", ["protocolVersion": "2025-06-18", "capabilities": [String: String](), "clientInfo": RPC.client])
         try rpc.notify("notifications/initialized")
         open = (wire, rpc)

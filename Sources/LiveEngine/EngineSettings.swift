@@ -40,8 +40,6 @@ nonisolated public struct EngineSettings: Sendable, Equatable {
     public var readAloud = false
     /// The model may read and write the open Codex and Claude Code sessions.
     public var codingAgents = false
-    /// Other computers whose sessions count too, by the names the user gives to ssh.
-    public var agentComputers: [String] = []
     /// The app's own global shortcut. The model never presses it.
     public var ownShortcut: Chord?
     /// English names of the languages the user speaks.

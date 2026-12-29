@@ -14,7 +14,6 @@ extension EngineSettings {
         instructions = preferences.instructions
         readAloud = preferences.readAloud
         codingAgents = preferences.codingAgents
-        agentComputers = preferences.agentComputers
         ownShortcut = Shortcut.effective(preferences.shortcuts.switchMode).map {
             Chord(code: CGKeyCode($0.code), flags: CGEventFlags(rawValue: UInt64($0.flags.rawValue)))
         }

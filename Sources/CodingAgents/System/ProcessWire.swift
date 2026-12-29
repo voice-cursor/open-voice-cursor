@@ -1,10 +1,11 @@
 import Darwin
 import Foundation
 
-/// A running program's input and output. The program quits when this goes.
-final class ProcessPipe {
+/// A program that reads and writes one JSON message on each line. It quits when this goes.
+final class ProcessWire: Wire {
     private let process = Process(), input = Pipe(), output = Pipe()
     private let patience: Int32
+    private var held = Data()
 
     init(_ program: URL, _ arguments: [String], environment: [String: String], seconds: Int) throws {
         patience = Int32(seconds * 1_000)
@@ -27,41 +28,24 @@ final class ProcessPipe {
 
     var isRunning: Bool { process.isRunning }
 
-    func write(_ data: Data) throws {
-        do { try input.fileHandleForWriting.write(contentsOf: data) } catch { throw AgentFailure.closed }
+    func send(_ text: String) throws {
+        do { try input.fileHandleForWriting.write(contentsOf: Data((text + "\n").utf8)) } catch { throw AgentFailure.closed }
     }
-
-    /// What has come, or the first of what comes in time.
-    func read() throws -> Data {
-        let descriptor = output.fileHandleForReading.fileDescriptor
-        var waiting = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
-        let ready = poll(&waiting, 1, patience)
-        guard ready > 0 else { throw ready == 0 ? AgentFailure.timedOut : .closed }
-        var chunk = [UInt8](repeating: 0, count: 65_536)
-        let count = Darwin.read(descriptor, &chunk, chunk.count)
-        guard count > 0 else { throw AgentFailure.closed }
-        return Data(chunk[..<count])
-    }
-}
-
-/// One JSON message on each line.
-final class LineWire: Wire {
-    private let pipe: ProcessPipe
-    private var held = Data()
-
-    init(_ pipe: ProcessPipe) { self.pipe = pipe }
-
-    var isRunning: Bool { pipe.isRunning }
-
-    func send(_ text: String) throws { try pipe.write(Data((text + "\n").utf8)) }
 
     func receive() throws -> String {
+        let descriptor = output.fileHandleForReading.fileDescriptor
         while true {
             if let end = held.firstIndex(of: 0x0A) {
                 defer { held.removeSubrange(...end) }
                 return String(decoding: held[..<end], as: UTF8.self)
             }
-            held.append(try pipe.read())
+            var waiting = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+            let ready = poll(&waiting, 1, patience)
+            guard ready > 0 else { throw ready == 0 ? AgentFailure.timedOut : .closed }
+            var chunk = [UInt8](repeating: 0, count: 65_536)
+            let count = read(descriptor, &chunk, chunk.count)
+            guard count > 0 else { throw AgentFailure.closed }
+            held.append(contentsOf: chunk[..<count])
         }
     }
 }

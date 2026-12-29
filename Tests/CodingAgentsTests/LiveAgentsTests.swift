@@ -3,12 +3,11 @@ import Testing
 @testable import CodingAgents
 
 /// Talks to real sessions, so it runs only when it is given the ref of one that was opened for it:
-/// `OVC_LIVE_AGENT=codex:1a2b3c4d swift test --filter LiveAgentsTests`, with `@computer` after the ref for one reached over ssh.
+/// `OVC_LIVE_AGENT=codex:1a2b3c4d swift test --filter LiveAgentsTests`.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["OVC_LIVE_AGENT"] != nil))
 struct LiveAgentsTests {
     @Test func listsReadsAndSends() async throws {
         let ref = try #require(ProcessInfo.processInfo.environment["OVC_LIVE_AGENT"]), agents = CodingAgents(), clock = ContinuousClock()
-        if let computer = AgentRules.computer(of: ref) { await agents.use([computer]) }
         func timed(_ name: String, _ work: () async -> String) async -> String {
             var answer = ""
             let took = await clock.measure { answer = await work() }

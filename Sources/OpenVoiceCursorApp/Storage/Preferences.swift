@@ -52,8 +52,6 @@ struct Preferences: Codable, Equatable {
     var recordSessions = false
     /// The model may read and write the open Codex and Claude Code sessions.
     var codingAgents = false
-    /// Other computers whose sessions count too, by the names the user gives to ssh.
-    var agentComputers: [String] = []
     /// Asks GitHub once a day whether there is a newer version.
     var checkForUpdates = true
 
@@ -94,7 +92,6 @@ struct Preferences: Codable, Equatable {
         instructions = try values.decodeIfPresent(String.self, forKey: .instructions) ?? instructions
         recordSessions = try values.decodeIfPresent(Bool.self, forKey: .recordSessions) ?? recordSessions
         codingAgents = try values.decodeIfPresent(Bool.self, forKey: .codingAgents) ?? codingAgents
-        agentComputers = try values.decodeIfPresent([String].self, forKey: .agentComputers) ?? agentComputers
         checkForUpdates = try values.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? checkForUpdates
         guard ReasoningEffort(rawValue: effort) != nil else {
             throw DecodingError.dataCorruptedError(forKey: .effort, in: values, debugDescription:

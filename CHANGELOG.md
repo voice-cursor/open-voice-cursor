@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- **Coding Agents** in Tools, off by default. Ask by voice what your open Codex and Claude Code sessions are doing, pass a message on, start a task in a new session or stop one. It reaches the sessions directly, in a terminal, an editor or a desktop app, without using their windows. Computers you reach with `ssh` can be added too. It never answers an approval.
+- **Coding Agents** in Tools, off by default. Ask by voice what your open Codex and Claude Code sessions are doing, pass a message on, start a task in a new session or stop one. It reaches the sessions directly, in a terminal, an editor or a desktop app, without using their windows. It never answers an approval.
 - **Check for updates.** The app asks GitHub once a day whether a newer version is out and says so at the bottom of the window. It downloads and installs nothing by itself. Turn it off in **Settings → General**.
 - **Where the time of a task went.** A task shows thinking and acting on one bar, how long each command took, and tokens and cost next to each request.
 - **Run Again** on a task starts it once more with the same words.

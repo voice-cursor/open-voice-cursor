@@ -22,8 +22,15 @@ enum ClaudeRecord {
         return found
     }
 
-    /// The lines of a part of the record. A first line that was cut off is left out.
-    static func lines(_ part: Data) -> [JSON] { part.split(separator: 0x0A).map { JSON(data: $0) }.filter { !$0.isMissing } }
+    /// The lines from a place in the file on. A first line that was cut off is left out.
+    static func lines(of record: URL, from start: UInt64 = 0, last: UInt64? = nil) -> [JSON] {
+        guard let file = try? FileHandle(forReadingFrom: record) else { return [] }
+        defer { try? file.close() }
+        let size = (try? file.seekToEnd()) ?? 0, from = max(start, last.map { size > $0 ? size - $0 : 0 } ?? 0)
+        try? file.seek(toOffset: from)
+        let rows = ((try? file.readToEnd()) ?? Data()).split(separator: 0x0A).map { JSON(data: $0) }
+        return rows.filter { !$0.isMissing }
+    }
 
     private static func userText(_ row: JSON) -> String? {
         let origin = row["origin"], content = row["message"]["content"]

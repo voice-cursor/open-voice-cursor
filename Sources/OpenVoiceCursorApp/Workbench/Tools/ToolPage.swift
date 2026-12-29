@@ -18,7 +18,6 @@ struct ToolPage: View {
                 section("About") { Text(tool.about).lineSpacing(3) }
                 section("What it adds") { abilities }
                 section("How to set it up") { steps }
-                if tool.id == Tool.agents.id { section("Other computers") { AgentComputers(model: model) } }
                 section("What it can access") { Text(tool.access).lineSpacing(3) }
             }
             .padding(.horizontal, 32)
