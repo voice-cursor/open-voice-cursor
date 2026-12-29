@@ -108,6 +108,7 @@ enum OpenVoiceCursorMain {
         shortcut?.hold(Shortcut.effective(model.preferences.shortcuts.switchMode))
         Task { await model.refreshPermissions() }
         model.warmUp()
+        if model.preferences.checkForUpdates { Task { await model.updates.lookIfDue() } }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -140,7 +141,8 @@ enum OpenVoiceCursorMain {
             if input == .typing, !wasLive { hud?.typeTask() }
             return
         }
-        place.draft = ""
+        // A task that is run again leaves alone what stands in the field.
+        if place.draft == words { place.draft = "" }
         await waitForOtherApp()
         model.submitTask(words)
     }
@@ -211,6 +213,7 @@ enum OpenVoiceCursorMain {
         let name = "Open Voice Cursor"
         let app = NSMenu(title: name)
         app.addItem(withTitle: "About \(name)", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self
         app.addItem(.separator())
         app.addItem(withTitle: "Settings…", action: #selector(settings), keyEquivalent: ",").target = self
         app.addItem(.separator())
@@ -282,6 +285,10 @@ enum OpenVoiceCursorMain {
     @objc private func open() { showWorkbench() }
     @objc private func showHistory() { showWorkbench(.tasks) }
     @objc private func settings() { showSettings(place.settings) }
+    @objc private func checkForUpdates() {
+        showSettings(.general)
+        Task { await model.updates.look() }
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 
     nonisolated static func revealRecordings(at folder: String, open: (URL) -> Void = { NSWorkspace.shared.open($0) }) {

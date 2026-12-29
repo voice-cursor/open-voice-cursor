@@ -7,9 +7,12 @@ import SwiftUI
 
 /// What the model was told and what it sent back.
 struct TaskPage: View {
+    @ObservedObject var model: AppModel
     @ObservedObject var history: TaskHistory
     @ObservedObject var place: BenchPlace
     let id: String
+    /// Sends the words of the task once more.
+    var again: (String) -> Void = { _ in }
     @State private var request = 0
     @State private var command = 0
     @State private var hasCopied = false
@@ -57,6 +60,9 @@ struct TaskPage: View {
                     .compactMap { $0 }.joined(separator: " · ")).font(Bench.small).foregroundStyle(Bench.muted).fixedSize()
                     .help(Self.costNote(task.spent))
                 Spacer(minLength: 0)
+                Button { again(task.said) } label: { Label("Run Again", systemImage: "arrow.clockwise") }.buttonStyle(BenchButton())
+                    .disabled(model.opening || model.hud.isActive || task.said.isEmpty)
+                    .help("Starts at once with the same words, on what is on the screen now.")
                 Button { copy(task) } label: { Label(hasCopied ? "Copied" : "Copy Trace", systemImage: "doc.on.doc") }.buttonStyle(BenchButton())
             }
             .frame(height: 48)
@@ -91,19 +97,43 @@ struct TaskPage: View {
         return base + " Voice and checks are not included." + (open > 0 ? " Requests cut off without a count: \(open)." : "")
     }
 
+    static func noteTitle(_ state: TaskRecord.State) -> String {
+        switch state {
+        case .working, .finished: return "Answer"
+        case .asked: return "Question"
+        case .paused, .stopped, .failed: return "Why it stopped"
+        }
+    }
+
+    /// `first command after 0.9 s · 3 commands, 1 not sent · 12,300 tokens · $0.018`
+    static func summary(_ request: TaskRecord.Request) -> String {
+        let count = request.commands.count, lost = request.commands.filter { ["not sent", "interrupted"].contains($0.outcome) }.count
+        var parts = [request.first.map { "first command after \(seconds($0))" },
+                     "\(count) command\(count == 1 ? "" : "s")" + (lost > 0 ? ", \(lost) not carried out" : "")]
+        if let spent = request.spent, spent.counted > 0 {
+            parts.append(TaskSpending.count(spent.input + spent.output) + " tokens")
+            parts.append(spent.dollars.map(TaskSpending.money))
+        }
+        return parts.compactMap { $0 }.joined(separator: " · ")
+    }
+
     static func seconds(_ value: Double) -> String { String(format: "%.1f s", value) }
 
     // MARK: Commands
 
     @ViewBuilder private func commands(_ task: TaskRecord) -> some View {
         if let note = task.note, !note.isEmpty {
-            Text(verbatim: note).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Self.noteTitle(task.state)).font(Bench.small).foregroundStyle(task.state == .failed ? Bench.bad : Bench.muted)
+                Text(verbatim: note).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
         }
+        TaskTimeline(task: task, chosen: request) { (request, command) = ($0, 0) }
         ForEach(Array(task.requests.enumerated()), id: \.offset) { index, item in
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("Request \(index + 1)").font(Bench.strong)
-                    if let first = item.first { Text("first command after \(Self.seconds(first))").font(Bench.small).foregroundStyle(Bench.muted) }
+                    Text(verbatim: Self.summary(item)).font(Bench.small).foregroundStyle(Bench.muted).help(Self.costNote(item.spent))
                 }
                 VStack(spacing: 0) {
                     ForEach(Array(item.commands.enumerated()), id: \.offset) { number, line in
@@ -168,7 +198,7 @@ struct TaskPage: View {
 
     private func side(_ shown: TaskRecord.Request, _ task: TaskRecord) -> some View {
         let line = place.tab == .commands && shown.commands.indices.contains(command) ? shown.commands[command] : nil
-        var facts: [(String, String)] = line.map { [("Command", $0.line), ("Sent at", Self.seconds($0.at))] } ?? [("Model", shown.model), ("Thinking effort", shown.effort)]
+        var facts: [(String, String)] = line.map { [("Command", $0.line), ("Sent at", Self.seconds($0.at))] + ($0.took.map { [("Took", Self.seconds($0))] } ?? []) } ?? [("Model", shown.model), ("Thinking effort", shown.effort)]
         if let receipt = line?.receipt, !receipt.isEmpty { facts.append(("Told the model", receipt)) }
         if !shown.app.isEmpty { facts.append(("In front", shown.app)) }
         if let spent = shown.spent, spent.counted > 0 {

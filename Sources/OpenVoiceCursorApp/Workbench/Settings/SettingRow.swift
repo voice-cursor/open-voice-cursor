@@ -47,6 +47,9 @@ struct SettingRow: View {
         case .startIn: choice(binding(\.startIn), [(.last, "Last used"), (.voice, "Voice"), (.typing, "Typing")]).disabled(!model.canSpeak).opacity(model.canSpeak ? 1 : 0.5)
         case .readAloud: Toggle(setting.title, isOn: binding(\.readAloud)).labelsHidden().toggleStyle(.switch)
         case .theme: choice(binding(\.theme), [(.system, "System"), (.dark, "Dark"), (.light, "Light")])
+        case .updates:
+            UpdateStatus(updates: model.updates)
+            Toggle(setting.title, isOn: binding(\.checkForUpdates)).labelsHidden().toggleStyle(.switch)
         case .switchMode: ShortcutField(text: binding(\.shortcuts.switchMode))
         case .pause: Text("Esc").foregroundStyle(Bench.muted)
         case .instructions:
@@ -106,6 +109,30 @@ struct SettingRow: View {
             Button("Open System Settings") { model.openSettings(for: permission) }.buttonStyle(BenchButton())
         } else {
             Button("Allow") { Task { await model.check(permission, request: true) } }.buttonStyle(BenchButton())
+        }
+    }
+}
+
+/// The installed version, and what is known about a newer one.
+private struct UpdateStatus: View {
+    @ObservedObject var updates: UpdateCheck
+
+    private var words: String {
+        if let newer = updates.newer { return "\(newer.version) is out, you have \(updates.installed)" }
+        switch updates.state {
+        case .unknown: return "Version \(updates.installed)"
+        case .checking: return "Checking…"
+        case .current: return "\(updates.installed) is the newest"
+        case .failed: return "GitHub could not be reached"
+        }
+    }
+
+    var body: some View {
+        Text(verbatim: words).foregroundStyle(updates.newer == nil ? Bench.muted : Bench.attention).fixedSize()
+        if let newer = updates.newer {
+            Button("Get It") { NSWorkspace.shared.open(newer.page) }.buttonStyle(BenchButton())
+        } else {
+            Button("Check Now") { Task { await updates.look() } }.buttonStyle(BenchButton()).disabled(updates.state == .checking)
         }
     }
 }

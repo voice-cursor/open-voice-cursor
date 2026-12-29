@@ -4,6 +4,7 @@ import Foundation
 enum BuildInfo {
     static let infoKey = "OpenVoiceCursorRevision"
 
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
     static let revision: String = read(Bundle.main.object(forInfoDictionaryKey: infoKey))
 
     static func read(_ value: Any?) -> String {

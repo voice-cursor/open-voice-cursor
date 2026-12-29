@@ -47,6 +47,7 @@ import Providers
     @Published private(set) var foundKey = false
     private var shellKey: String?
     let history = TaskHistory()
+    let updates: UpdateCheck
 
     private(set) var generation = 0
     /// The latest request to start a session. One still waiting for a permission is dropped when this moves on.
@@ -74,10 +75,11 @@ import Providers
     private var grid = PictureGrid.pixels
 
     /// Creating the model never asks for a permission, reads the Keychain or opens a connection; `loadSavedKey` reads it.
-    init(backend: Backend) {
+    init(backend: Backend, version: String = BuildInfo.version) {
         self.backend = backend
         let preferences = backend.preferences
         self.preferences = preferences
+        updates = UpdateCheck(installed: version) { try await backend.latestRelease() }
         preferencesProblem = backend.preferencesProblem
         draft = ProviderDraft(service: preferences.service, model: preferences.model, effort: preferences.effort)
         isRecording = preferences.recordSessions

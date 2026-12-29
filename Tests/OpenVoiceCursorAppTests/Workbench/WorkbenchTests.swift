@@ -375,9 +375,13 @@ import XCTest
         for (index, entry) in said.enumerated() {
             var task = TaskRecord(started: Date().addingTimeInterval(-Double(index) * 40_000), said: entry.0, state: entry.1, seconds: 8.4)
             let name = model.history.sample(app: entry.2)
-            task.requests = [.init(id: "1", at: 0, message: "Request: \(entry.0)", model: "gpt-6.1-terra", effort: "low", app: entry.2, picture: name,
-                                   first: 0.9, commands: [.init(at: 0.9, line: #"["click",620,340]"#, outcome: "sent", receipt: ""),
-                                                          .init(at: 1.4, line: #"["type","2026-12-25"]"#, outcome: "sent", receipt: "typed 10 characters")])]
+            task.note = [nil, "Do you want the comments too?", nil, "The connection to the model was lost."][index]
+            task.requests = [.init(id: "1", at: -0.3, message: "Request: \(entry.0)", model: "gpt-6.1-terra", effort: "low", app: entry.2, picture: name,
+                                   first: 1.2, commands: [.init(at: 0.9, line: #"["click",620,340]"#, outcome: "sent", receipt: "", took: 0.3),
+                                                          .init(at: 1.4, line: #"["type","2026-12-25"]"#, outcome: "sent", receipt: "typed 10 characters", took: 0.8)]),
+                             .init(id: "2", at: 2.6, message: "Request: \(entry.0)", model: "gpt-6.1-terra", effort: "low", app: entry.2, picture: name,
+                                   first: 3.1, commands: [.init(at: 5.7, line: #"["drag",620,340,200,120]"#, outcome: "sent", receipt: "", took: 1.6),
+                                                          .init(at: 7.4, line: #"["key","enter"]"#, outcome: "not sent", receipt: "the window changed", took: 0.1)])]
             task.spent = [TaskSpending(requests: 9, counted: 9, input: 148_210, cached: 121_600, output: 1_904, dollars: 0.0842), nil,
                           TaskSpending(requests: 3, counted: 2, input: 30_400, output: 620, dollars: 0.0312),
                           TaskSpending(requests: 2, counted: 2, input: 11_020, output: 310, dollars: nil)][index]
@@ -391,6 +395,28 @@ import XCTest
         try draw(model, place, "task-commands")
         place.tab = .prompts
         try draw(model, place, "task-prompts")
+        place.tab = .commands
+        place.page = .task(try XCTUnwrap(model.history.tasks.first { $0.app == "Keynote" }).id)
+        try draw(model, place, "task-failed")
+    }
+
+    func testRunningATaskAgainKeepsTheDraft() async {
+        let model = await connectedModel(FakeBackend(grants: .execute)), delegate = makeDelegate(model)
+        delegate.place.draft = "Something else"
+        await delegate.start(.typing, words: "Open Notes")
+        XCTAssertEqual(delegate.place.draft, "Something else")
+    }
+
+    func testLooksForAnUpdateOnlyWhenWanted() async {
+        let backend = FakeBackend(), model = AppModel(backend: backend), delegate = makeDelegate(model)
+        model.change { $0.checkForUpdates = false }
+        delegate.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
+        await drainMain()
+        XCTAssertEqual(backend.releaseCalls, 0)
+        model.change { $0.checkForUpdates = true }
+        delegate.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
+        await drainMain()
+        XCTAssertEqual(backend.releaseCalls, 1)
     }
 
     func testDrawsSettings() async throws {
@@ -401,6 +427,11 @@ import XCTest
             place.show(page)
             try draw(model, place, "settings-\(page.rawValue.prefix(5).lowercased())")
         }
+        let old = AppModel(backend: backend, version: "0.2.1")
+        backend.release = Release(tag: "v0.3.0")
+        await old.updates.look()
+        place.show(.general)
+        try draw(old, place, "settings-update")
         backend.lists = ["ollama": ["qwen3-vl:8b", "qwen3-vl:4b"]]
         backend.saveKey("k", for: .anthropic)
         model.board.refresh()

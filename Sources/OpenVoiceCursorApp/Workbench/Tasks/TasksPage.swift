@@ -116,6 +116,7 @@ private struct TaskRowButton: View {
     var body: some View {
         Button(action: action) {
             TaskRow(dot: task.state.color,
+                    note: task.state == .failed ? task.note : nil,
                     cells: [task.said, task.state.title, task.app, task.requests.isEmpty ? "" : "\(task.requests.count)", task.cost,
                             task.started.formatted(date: .omitted, time: .shortened)])
                 .frame(height: 38)
@@ -129,13 +130,19 @@ private struct TaskRowButton: View {
 
 private struct TaskRow: View {
     let dot: Color
+    /// Why it failed.
+    var note: String?
     let cells: [String]
     var isHead = false
 
     var body: some View {
         HStack(spacing: 14) {
             Circle().fill(dot).frame(width: 7, height: 7)
-            Text(verbatim: cells[0]).foregroundStyle(isHead ? Bench.muted : Bench.text).frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                Text(verbatim: cells[0]).foregroundStyle(isHead ? Bench.muted : Bench.text).layoutPriority(1)
+                if let note { Text(verbatim: note).font(Bench.small) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: cells[1]).frame(width: 90, alignment: .leading)
             Text(verbatim: cells[2]).frame(width: 110, alignment: .leading)
             Text(verbatim: cells[3]).frame(width: 60, alignment: .leading)

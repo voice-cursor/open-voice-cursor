@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Check for updates.** The app asks GitHub once a day whether a newer version is out and says so at the bottom of the window. It downloads and installs nothing by itself. Turn it off in **Settings → General**.
+- **Where the time of a task went.** A task shows thinking and acting on one bar, how long each command took, and tokens and cost next to each request.
+- **Run Again** on a task starts it once more with the same words.
+- A failed task says why in the list, too.
+
 ## [0.2.1] - 2026-12-28
 
 ### Fixed

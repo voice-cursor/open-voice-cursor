@@ -78,6 +78,8 @@ import Providers
     func saveKey(_ key: String, for service: ModelService) { KeyStore.save(key, for: service) }
     func deleteKey(_ service: ModelService) { KeyStore.delete(service) }
 
+    func latestRelease() async throws -> Release { try await Release.latest() }
+
     func openSettings(for permission: Permission) {
         guard permission == .microphone else { return guide.show(permission) }
         NSWorkspace.shared.open(Permissions.settingsURL(for: permission.access))

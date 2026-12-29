@@ -64,6 +64,7 @@ Everything is in **Settings**, with a search. **Advanced → Edit as JSON** show
 | `shortcuts.switchMode` | Such as `ctrl+space` or `cmd+shift+k`; empty turns it off |
 | `instructions` | Your own standing words, sent with every request, at most 32,768 bytes |
 | `recordSessions` | `true` keeps [recordings](#recordings) on this Mac |
+| `checkForUpdates` | `false` stops the app from asking GitHub once a day for a newer version |
 
 A file that cannot be read is left as it is, and **Settings** says what is wrong with it. The API key is never in this file.
 
@@ -224,8 +225,10 @@ A key is saved once it has passed a check with the chosen model, and is not chec
 
 The **Tasks** page lists what you asked for, with its result, app, number of requests, cost and time. Open one to see:
 
-- **Commands:** each request, the time to its first command, and every command as the model wrote it. **Sent** means that macOS took the input, not that it worked. At the right is the picture that went with the request, with the point of the command.
+- **Commands:** a bar with the time spent thinking, which is the wait for the first command of each reply, and acting, which is the rest until its last command. Below it is each request with its tokens and cost, and every command as the model wrote it. **Sent** means that macOS took the input, not that it worked. At the right is the picture that went with the request, with the point of the command.
 - **Prompts:** the message, the reply and the instructions of each request.
+
+**Run Again** starts at once with the same words, on what is on the screen now. It does not repeat the old clicks.
 
 The cost is an estimate from the tokens the service counted and its list prices of December 2026. Each request shows its own tokens and cost. The bill of your provider has the real amount:
 
