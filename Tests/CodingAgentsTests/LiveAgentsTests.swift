@@ -49,3 +49,23 @@ struct LiveShelfTests {
         print("for the model", text.count, "characters", text.split(separator: "\n").count, "lines", took)
     }
 }
+
+/// Watches for a minute what changes: `OVC_LIVE_WATCH=<ref> swift test --filter LiveWatchTests`, with work under way there.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["OVC_LIVE_WATCH"] != nil))
+struct LiveWatchTests {
+    @Test func seesWorkEnd() async throws {
+        let ref = try #require(ProcessInfo.processInfo.environment["OVC_LIVE_WATCH"]), agents = CodingAgents()
+        var changes = AgentChanges(), states = [String]()
+        for _ in 0..<20 {
+            let listings = await agents.open(), (news, _) = changes.take(listings)
+            states.append(listings.values.flatMap(\.sessions).first { $0.id.contains(ref) }.map { "\($0.state)" } ?? "-")
+            if let change = news.first(where: { $0.session.id.contains(ref) }) {
+                print(states, change.kind, await agents.conversation(change.session.id).lines.last?.text ?? "")
+                #expect(change.kind == .ended)
+                return
+            }
+            try await Task.sleep(for: .seconds(2))
+        }
+        Issue.record("Nothing was seen: \(states)")
+    }
+}

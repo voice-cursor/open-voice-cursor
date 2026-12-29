@@ -19,7 +19,7 @@ enum SettingsPage: String, CaseIterable {
     /// What the page shows, from top to bottom. The Models page and the voice model draw themselves; their rows are here for the search.
     var sections: [(name: String?, rows: [Setting])] {
         switch self {
-        case .general: return [("How it works for you", [.startIn, .speed, .instructions]), ("Shortcuts", [.switchMode, .pause]), ("Appearance", [.theme]), ("Updates", [.updates])]
+        case .general: return [("How it works for you", [.startIn, .speed, .instructions]), ("Shortcuts", [.switchMode, .pause]), ("Coding agents", [.agentReminders]), ("Appearance", [.theme]), ("Updates", [.updates])]
         case .models: return [("Models", [.model, .effort, .fast, .providers])]
         case .voice: return [(nil, [.speech, .microphone, .readAloud])]
         case .permissions: return [(nil, [.screen, .accessibility, .microphone])]
@@ -31,7 +31,7 @@ enum SettingsPage: String, CaseIterable {
 
 /// Every row of the settings, so the search finds what the pages show.
 enum Setting: CaseIterable, Hashable {
-    case startIn, speed, instructions, switchMode, pause, theme, updates
+    case startIn, speed, instructions, switchMode, pause, agentReminders, theme, updates
     case model, effort, fast, providers
     case speech, microphone, readAloud
     case screen, accessibility
@@ -45,6 +45,7 @@ enum Setting: CaseIterable, Hashable {
         case .instructions: return "Your instructions"
         case .switchMode: return "Start, or switch voice and typing"
         case .pause: return "Pause"
+        case .agentReminders: return "Tell me when an agent is done"
         case .theme: return "Theme"
         case .updates: return "Check for updates"
         case .model: return "Model"
@@ -74,6 +75,7 @@ enum Setting: CaseIterable, Hashable {
         case .instructions: return "Sent with every request, such as “Use Safari for links”"
         case .switchMode: return "Works in any app"
         case .pause: return "Press twice to end the task"
+        case .agentReminders: return "Or when it needs you. “From here” is only for sessions you gave a message or a task here."
         case .theme: return "Colors of this window"
         case .updates: return "Asks GitHub once a day. You download and install a new version yourself."
         case .model: return "Sees the screen and decides each action"

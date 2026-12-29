@@ -96,6 +96,8 @@ With **Tools → Coding Agents** on, the model has four more commands: `agents`,
 
 The Agents page uses the same module through `AgentShelf`, without a model: `AgentBoard` keeps the lists for it. It looks for open sessions every 5 seconds and for earlier ones every minute, and only while its window is visible.
 
+`AgentReminders` looks as well while the tool is on, every 10 seconds when an agent works and every 20 otherwise. `AgentChanges` compares two looks: work that ended, and a session that began to wait for the user. The cards are `Viki/AgentToasts.swift`. The last five go along with the next request as one line each, so that the model knows what the user has just seen.
+
 - A session is looked up again for everything done with it. A ref that fits two sessions reaches none.
 - A session that waits for an approval, or whose state is unknown, gets no message: it could be taken as the answer. An approval in a Codex app or editor cannot be seen from outside.
 - For Claude Code, *arrived* means that the message is in the session's own record. For Codex it means that a turn began with it.

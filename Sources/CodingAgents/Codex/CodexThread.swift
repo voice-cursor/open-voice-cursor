@@ -39,6 +39,14 @@ enum CodexThread {
         return start >= (holderStarted ?? 0)
     }
 
+    static func ending(_ turn: JSON) -> AgentEnding? {
+        switch turn["status"].string {
+        case "failed": .failed
+        case "interrupted" where !turn["completedAt"].isMissing: .interrupted
+        default: nil
+        }
+    }
+
     private static func entry(_ item: JSON) -> AgentEntry? {
         switch item["type"].string {
         case "userMessage": AgentEntry(speaker: .user, text: text(item))

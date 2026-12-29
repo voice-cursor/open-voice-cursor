@@ -59,6 +59,7 @@ public actor CodingAgents: AgentDesk, AgentShelf {
 
     private func deliver(_ text: String, to session: AgentSession) async throws -> AgentDelivery {
         if let refusal = AgentRules.refusal(for: session) { return .refused(refusal) }
+        AgentLedger.shared.add(session)
         switch session.app {
         case .codex:
             let delivery = try await codex().send(text, to: session)
@@ -88,10 +89,13 @@ public actor CodingAgents: AgentDesk, AgentShelf {
                 return "not started yet: the Claude app opens a new session with the task filled in. Check it there and send it"
             case (.claude, false):
                 guard let folder else { throw AgentFailure("Claude Code needs a folder to work in.") }
-                return "started: " + AgentText.row(try await claude().start(task, in: folder))
+                let session = try await claude().start(task, in: folder)
+                AgentLedger.shared.add(session)
+                return "started: " + AgentText.row(session)
             case (_, let forApp):
                 let session = try await codex().start(task, in: folder ?? Self.newFolder(), forApp: forApp)
                 own.insert(session.id)
+                AgentLedger.shared.add(session)
                 guard forApp else { return "started: " + AgentText.row(session) }
                 let isOpen = Self.open(URL(string: "codex://threads/\(session.id)"))
                 return (isOpen ? "handed to the Codex app, which runs it once it has opened the session: " : "waiting: it runs once the session is opened in the Codex app: ")
@@ -106,15 +110,23 @@ public actor CodingAgents: AgentDesk, AgentShelf {
     // MARK: On the screen
 
     public func open() async -> [AgentApp: AgentListing] {
-        await withTaskGroup(of: (AgentApp, AgentListing).self) { group in
+        let found = await withTaskGroup(of: (AgentApp, [AgentSession], String?).self) { group in
             for app in AgentApp.allCases {
                 group.addTask {
-                    if let missing = await self.missing(app) { return (app, AgentListing(problem: missing)) }
+                    if let missing = await self.missing(app) { return (app, [], missing) }
                     let (sessions, notes) = await self.openSessions(app)
-                    return (app, AgentListing(sessions.map(AgentSummary.init), problem: notes))
+                    return (app, sessions, notes)
                 }
             }
-            return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+            return await group.reduce(into: []) { $0.append($1) }
+        }
+        let own = found.filter { $0.0 != .orca }.flatMap(\.1)
+        return found.reduce(into: [:]) { listings, part in
+            listings[part.0] = AgentListing(part.1.map { session in
+                var summary = AgentSummary(session)
+                summary.isTwin = AgentRules.isTwin(session, beside: own)
+                return summary
+            }, problem: part.2)
         }
     }
 
@@ -122,7 +134,7 @@ public actor CodingAgents: AgentDesk, AgentShelf {
         switch app {
         case .codex: await codex().isUsed ? nil : "Codex has not been used on this Mac."
         case .claude: await claude().isUsed ? nil : "Claude Code has not been used on this Mac."
-        case .orca: !Orca.isInstalled ? "Orca is not on this Mac." : Orca.app == nil ? "Open Orca to see its agents here." : nil
+        case .orca: Orca.place == nil ? "Orca is not on this Mac." : Orca.app == nil ? "Open Orca to see its agents here." : nil
         }
     }
 
@@ -151,6 +163,7 @@ public actor CodingAgents: AgentDesk, AgentShelf {
                                          opensIn: Self.appName(for: session), command: command)
             do {
                 let reading = try await reading(session)
+                talk.ending = reading.ending
                 talk.lines = reading.entries.suffix(60).map { entry in
                     let speaker: AgentConversation.Line.Speaker = switch entry.speaker {
                     case .user: .user
@@ -287,4 +300,9 @@ public actor CodingAgents: AgentDesk, AgentShelf {
     }
 
     private static func open(_ link: URL?) -> Bool { link.map(NSWorkspace.shared.open) ?? false }
+}
+
+extension AgentApp {
+    /// Where the agent's own app is, for its icon.
+    public var installed: URL? { self == .orca ? Orca.place : nil }
 }

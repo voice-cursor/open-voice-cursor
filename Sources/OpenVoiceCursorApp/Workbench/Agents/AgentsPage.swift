@@ -15,8 +15,6 @@ enum AgentFilter: String, CaseIterable {
 }
 
 extension AgentSummary.State {
-    var needsUser: Bool { [.needsApproval, .hasQuestion, .needsUser].contains(self) }
-
     var words: String {
         switch self {
         case .working: "Working"
@@ -96,7 +94,7 @@ struct AgentsPage: View {
         }
         .task {
             while !Task.isCancelled {
-                if NSApp?.occlusionState.contains(.visible) == true { await board.lookForOpen() }
+                if NSApp?.occlusionState.contains(.visible) == true { await board.lookForOpen(after: 4) }
                 try? await Task.sleep(for: .seconds(5))
             }
         }

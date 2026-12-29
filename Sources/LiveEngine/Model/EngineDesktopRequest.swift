@@ -43,6 +43,7 @@ nonisolated internal struct EngineDesktopRequest: Sendable {
         internal var paused: [String] = []
         internal var recall: [Int] = []
         internal var saveFolder: URL?
+        internal var reminders: [EngineReminder] = []
 
         internal var text: String {
             var lines = ["Request (speech recognizer, oldest first):", request.isEmpty ? "(nothing yet)" : request]
@@ -63,6 +64,10 @@ nonisolated internal struct EngineDesktopRequest: Sendable {
             if !prior.isEmpty {
                 lines.append("Earlier in this session:")
                 lines += prior
+            }
+            if !reminders.isEmpty {
+                lines.append("News of coding agents the user was shown (oldest first):")
+                lines += reminders.map { $0.line() }
             }
             if !recall.isEmpty { lines.append("Recall: " + recall.map(String.init).joined(separator: ", ")) }
             lines.append("User's custom instructions: " + (preferences ?? "(none)"))

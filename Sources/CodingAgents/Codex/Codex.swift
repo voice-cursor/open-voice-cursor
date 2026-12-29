@@ -110,7 +110,8 @@ struct Codex: Sendable {
 
     func read(_ session: AgentSession) async throws -> AgentReading {
         let work: @Sendable (RPC) throws -> AgentReading = { rpc in
-            var reading = AgentReading(entries: try Self.turns(4, of: session.id, items: true, rpc).reversed().flatMap(CodexThread.entries))
+            let turns = try Self.turns(4, of: session.id, items: true, rpc)
+            var reading = AgentReading(entries: turns.reversed().flatMap(CodexThread.entries), ending: turns.first.flatMap(CodexThread.ending))
             if session.status == .waitingForApproval { reading.approval = Self.approval(of: session.id, rpc) }
             return reading
         }

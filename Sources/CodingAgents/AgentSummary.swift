@@ -13,6 +13,8 @@ public struct AgentSummary: Identifiable, Sendable, Equatable {
     public let place: String
     public let state: State
     public let updated: Date
+    /// Orca shows it, and its own agent lists it as well.
+    public var isTwin = false
 
     public init(id: String, app: AgentApp, title: String, folder: String, place: String, state: State, updated: Date) {
         (self.id, self.app, self.title, self.folder, self.place, self.state, self.updated) = (id, app, title, folder, place, state, updated)
@@ -31,6 +33,8 @@ public struct AgentListing: Sendable, Equatable {
     }
 }
 
+public enum AgentEnding: Sendable { case failed, interrupted }
+
 /// What was said in a session last, and what can be done with it from here.
 public struct AgentConversation: Sendable, Equatable {
     public struct Line: Sendable, Equatable {
@@ -40,6 +44,8 @@ public struct AgentConversation: Sendable, Equatable {
     }
 
     public var lines: [Line]
+    /// How its last work ended, when that was not by being done.
+    public var ending: AgentEnding?
     /// Why it takes no message now.
     public var refusal: String?
     public var canStop: Bool
@@ -50,8 +56,8 @@ public struct AgentConversation: Sendable, Equatable {
     /// The session could not be found or read.
     public var problem: String?
 
-    public init(_ lines: [Line] = [], refusal: String? = nil, canStop: Bool = false, opensIn: String? = nil, command: String? = nil, problem: String? = nil) {
-        (self.lines, self.refusal, self.canStop, self.opensIn, self.command, self.problem) = (lines, refusal, canStop, opensIn, command, problem)
+    public init(_ lines: [Line] = [], ending: AgentEnding? = nil, refusal: String? = nil, canStop: Bool = false, opensIn: String? = nil, command: String? = nil, problem: String? = nil) {
+        (self.lines, self.ending, self.refusal, self.canStop, self.opensIn, self.command, self.problem) = (lines, ending, refusal, canStop, opensIn, command, problem)
     }
 }
 

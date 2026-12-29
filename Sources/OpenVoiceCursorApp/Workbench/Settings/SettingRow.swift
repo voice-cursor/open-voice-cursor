@@ -30,6 +30,7 @@ struct SettingRow: View {
         }
         if setting == .readAloud { return "Speaks answers while the microphone is on, with \(model.voices.chosen == .openAI ? "OpenAI’s voice" : "this Mac’s voice")" }
         if setting == .startIn, !model.canSpeak { return "Typing, until a voice model is set up" }
+        if setting == .agentReminders, !model.preferences.codingAgents { return "Turn on Coding Agents in Tools first" }
         return setting.help
     }
 
@@ -46,6 +47,9 @@ struct SettingRow: View {
         case .speed: choice(binding(\.actionSpeed), [(.fast, "Fast"), (.normal, "Normal"), (.slow, "Slow")])
         case .startIn: choice(binding(\.startIn), [(.last, "Last used"), (.voice, "Voice"), (.typing, "Typing")]).disabled(!model.canSpeak).opacity(model.canSpeak ? 1 : 0.5)
         case .readAloud: Toggle(setting.title, isOn: binding(\.readAloud)).labelsHidden().toggleStyle(.switch)
+        case .agentReminders:
+            choice(binding(\.agentReminders), [(.all, "All"), (.sent, "From here"), (.off, "Off")])
+                .disabled(!model.preferences.codingAgents).opacity(model.preferences.codingAgents ? 1 : 0.5)
         case .theme: choice(binding(\.theme), [(.system, "System"), (.dark, "Dark"), (.light, "Light")])
         case .updates:
             UpdateStatus(updates: model.updates)

@@ -68,6 +68,7 @@ internal final class EngineDesktop {
     /// The task ended with a question for the user.
     internal var asking = false
     internal var settings: EngineSettings { didSet { apply(settings) } }
+    internal var reminders: [EngineReminder] = []
     /// The microphone is on. Answers are only ever spoken then.
     internal var isVoiceOn = false
     internal var readsAloud: Bool { settings.readAloud && isVoiceOn }

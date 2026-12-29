@@ -13,6 +13,10 @@ import Foundation
     @Published private(set) var isSending = false
 
     private unowned let model: AppModel
+    /// Told of every look at the open sessions.
+    var onOpen: ([AgentApp: AgentListing]) -> Void = { _ in }
+    private var looking: Task<Void, Never>?
+    private var lastLook: ContinuousClock.Instant?
     private var shelf: any AgentShelf { model.backend.agents }
     private var wanted: [AgentApp: Int] = [:]
     static let page = 50
@@ -21,10 +25,20 @@ import Foundation
 
     private var isOn: Bool { model.preferences.codingAgents }
 
-    func lookForOpen() async {
+    /// Not when the last look was less than so many seconds ago. One look at a time, so that an older one never ends last.
+    func lookForOpen(after seconds: Double = 0) async {
         guard isOn else { return }
-        let found = await shelf.open()
-        if found != open { open = found }
+        if let looking { return await looking.value }
+        if let lastLook, lastLook.duration(to: .now) < .seconds(seconds) { return }
+        let look = Task {
+            let found = await shelf.open()
+            (looking, lastLook) = (nil, .now)
+            guard isOn else { return }
+            if found != open { open = found }
+            onOpen(found)
+        }
+        looking = look
+        await look.value
     }
 
     func lookForPast(_ app: AgentApp, more: Bool = false) async {

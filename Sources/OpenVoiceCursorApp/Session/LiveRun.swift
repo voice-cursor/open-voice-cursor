@@ -14,6 +14,10 @@ import Providers
     var lastUserPress: ContinuousClock.Instant? { get }
     /// Settings that hold from the next request or input on.
     func apply(_ preferences: Preferences)
+    /// The coding agents' news the user was shown last.
+    func setReminders(_ reminders: [EngineReminder])
+    /// Reads the words aloud when answers are, and nothing else goes on.
+    func say(_ words: String)
     /// The display the session works on.
     var displayID: CGDirectDisplayID? { get }
     /// Goes on with an interrupted task from a new picture.
