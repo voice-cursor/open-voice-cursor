@@ -4,10 +4,15 @@ import Foundation
 extension ClaudeCode {
     /// The last used first, and whether there are more.
     func history(limit: Int, without open: Set<String>) -> (sessions: [AgentSession], hasMore: Bool) {
-        let manager = FileManager.default, folders = (try? manager.contentsOfDirectory(at: home.appendingPathComponent("projects"), includingPropertiesForKeys: nil)) ?? []
-        let records = folders.flatMap { (try? manager.contentsOfDirectory(at: $0, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] }
-            .filter { $0.pathExtension == "jsonl" && !open.contains($0.deletingPathExtension().lastPathComponent) }
-            .map { ($0, Self.changed($0)) }.sorted { $0.1 > $1.1 }
+        let manager = FileManager.default
+        var records = [(file: URL, updated: Date)]()
+        for folder in (try? manager.contentsOfDirectory(at: home.appendingPathComponent("projects"), includingPropertiesForKeys: nil)) ?? [] {
+            for file in (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [] {
+                guard file.pathExtension == "jsonl", !open.contains(file.deletingPathExtension().lastPathComponent) else { continue }
+                records.append((file, Self.changed(file)))
+            }
+        }
+        records.sort { $0.updated > $1.updated }
         var found = [AgentSession](), seen = Set<String>()
         for (record, updated) in records {
             guard let session = Self.closed(record, updated), seen.insert(session.id).inserted else { continue }
