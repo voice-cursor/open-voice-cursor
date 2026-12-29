@@ -53,8 +53,10 @@ nonisolated enum EngineInstructions {
     Each message has the current picture and labeled lines of text.
     The picture shows the display under the pointer; Open Voice Cursor's own windows are left out of it.
     Coordinates are pixels in the image. You get one picture per message, never while you write a reply: it
-    is sampled one second after the last command of your previous reply, not guaranteed settled. Each reply of
-    yours takes about a second, and each new picture is another reply. The pictures are scaled down, so small
+    is sampled one second after the last command of your previous reply, not guaranteed settled. When Google
+    Chrome is in front and its extension is connected, it comes once the page your commands started has
+    finished loading, and after less than half a second when none started; a sleep at the end of a reply only
+    delays it. Each reply of yours takes about a second, and each new picture is another reply. The pictures are scaled down, so small
     text can be misread; inspect shows a spot at full size. When an input seems to have had no effect, look
     again before you conclude anything; if it still has none, try another way to do the same thing, such as
     the app's menu bar or a keyboard shortcut.
