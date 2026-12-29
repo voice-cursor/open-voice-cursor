@@ -50,6 +50,8 @@ struct Preferences: Codable, Equatable {
     /// Sent with every request, as the user's own standing words.
     var instructions = ""
     var recordSessions = false
+    /// Asks GitHub once a day whether there is a newer version.
+    var checkForUpdates = true
 
     init() {}
 
@@ -87,6 +89,7 @@ struct Preferences: Codable, Equatable {
         shortcuts = try values.decodeIfPresent(Shortcuts.self, forKey: .shortcuts) ?? shortcuts
         instructions = try values.decodeIfPresent(String.self, forKey: .instructions) ?? instructions
         recordSessions = try values.decodeIfPresent(Bool.self, forKey: .recordSessions) ?? recordSessions
+        checkForUpdates = try values.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? checkForUpdates
         guard ReasoningEffort(rawValue: effort) != nil else {
             throw DecodingError.dataCorruptedError(forKey: .effort, in: values, debugDescription:
                 "“\(effort)” is not known. Use one of: \(ReasoningEffort.allCases.map(\.rawValue).joined(separator: ", ")).")

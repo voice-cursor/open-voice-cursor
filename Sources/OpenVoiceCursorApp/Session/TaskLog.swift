@@ -141,7 +141,7 @@ import Providers
         case "plan":
             if let words = fields["request"] { say(words) }
             ask(id, model: fields["model"] ?? "")
-            waiting[id] = (.init(id: id, at: max(0, clock() - began), message: fields["message"] ?? "", model: fields["model"] ?? "",
+            waiting[id] = (.init(id: id, at: 0, message: fields["message"] ?? "", model: fields["model"] ?? "",
                                  effort: fields["effort"] ?? "", app: fields["app"] ?? "", picture: fields["picture"] ?? ""), clock())
         case "usage":
             func number(_ name: String) -> Int { fields[name].flatMap { Int($0) } ?? 0 }
@@ -153,7 +153,9 @@ import Providers
         case "do":
             guard var open = task else { return }
             if open.requests.last?.id != id {
-                guard let entry = waiting.removeValue(forKey: id) else { return }
+                guard var entry = waiting.removeValue(forKey: id) else { return }
+                // Known only now: a request can be older than its task.
+                entry.request.at = entry.sent - began
                 open.requests.append(entry.request)
             }
             open.requests[open.requests.count - 1].commands.append(
@@ -164,6 +166,7 @@ import Providers
                   let command = open.requests[request].commands.indices.last,
                   open.requests[request].commands[command].outcome == "sending" else { return }
             open.requests[request].commands[command].outcome = fields["error"] != nil ? "interrupted" : fields["sent"] == "no" ? "not sent" : "sent"
+            open.requests[request].commands[command].took = clock() - began - open.requests[request].commands[command].at
             open.requests[request].commands[command].receipt = fields["receipt"] ?? ""
             set(open)
         default: break

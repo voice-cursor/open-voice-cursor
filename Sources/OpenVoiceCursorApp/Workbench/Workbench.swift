@@ -44,7 +44,7 @@ struct Workbench: View {
                 Bench.line.frame(width: 1)
                 page.frame(maxWidth: .infinity, maxHeight: .infinity).background(Bench.background)
             }
-            StatusLine(model: model)
+            StatusLine(model: model, updates: model.updates)
         }
         .background(Bench.side)
     }
@@ -53,7 +53,7 @@ struct Workbench: View {
         switch place.page {
         case .home: HomePage(model: model, place: place, actions: actions)
         case .tasks: TasksPage(history: model.history, place: place)
-        case .task(let id): TaskPage(history: model.history, place: place, id: id)
+        case .task(let id): TaskPage(model: model, history: model.history, place: place, id: id, again: actions.send)
         case .tools: ToolsPage(place: place)
         case .tool(let id): if let tool = Tool.all.first(where: { $0.id == id }) { ToolPage(tool: tool, place: place) }
         case .settings: SettingsView(model: model, place: place, showRecordings: actions.showRecordings)
@@ -97,6 +97,7 @@ private struct RailButton: View {
 
 private struct StatusLine: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var updates: UpdateCheck
     @Environment(\.colorScheme) private var scheme
 
     private var microphone: (words: String, isOpen: Bool) {
@@ -120,6 +121,13 @@ private struct StatusLine: View {
             Text(route)
             Text(model.isRecording ? "Recording on, kept on this Mac" : "Tasks are kept until you quit")
             Spacer()
+            if let newer = updates.newer {
+                Button { NSWorkspace.shared.open(newer.page) } label: {
+                    Label("Version \(newer.version) is out", systemImage: "arrow.down.circle").foregroundStyle(Bench.attention)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens its page on GitHub.")
+            }
             Button { model.change { $0.theme = scheme == .dark ? .light : .dark } } label: {
                 Label(scheme == .dark ? "Light" : "Dark", systemImage: "circle.lefthalf.filled")
             }

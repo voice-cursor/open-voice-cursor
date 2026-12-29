@@ -19,7 +19,7 @@ enum SettingsPage: String, CaseIterable {
     /// What the page shows, from top to bottom. The Models page and the voice model draw themselves; their rows are here for the search.
     var sections: [(name: String?, rows: [Setting])] {
         switch self {
-        case .general: return [("How it works for you", [.startIn, .speed, .instructions]), ("Shortcuts", [.switchMode, .pause]), ("Appearance", [.theme])]
+        case .general: return [("How it works for you", [.startIn, .speed, .instructions]), ("Shortcuts", [.switchMode, .pause]), ("Appearance", [.theme]), ("Updates", [.updates])]
         case .models: return [("Models", [.model, .effort, .fast, .providers])]
         case .voice: return [(nil, [.speech, .microphone, .readAloud])]
         case .permissions: return [(nil, [.screen, .accessibility, .microphone])]
@@ -31,7 +31,7 @@ enum SettingsPage: String, CaseIterable {
 
 /// Every row of the settings, so the search finds what the pages show.
 enum Setting: CaseIterable, Hashable {
-    case startIn, speed, instructions, switchMode, pause, theme
+    case startIn, speed, instructions, switchMode, pause, theme, updates
     case model, effort, fast, providers
     case speech, microphone, readAloud
     case screen, accessibility
@@ -46,6 +46,7 @@ enum Setting: CaseIterable, Hashable {
         case .switchMode: return "Start, or switch voice and typing"
         case .pause: return "Pause"
         case .theme: return "Theme"
+        case .updates: return "Check for updates"
         case .model: return "Model"
         case .effort: return "Thinking"
         case .fast: return "Fast replies"
@@ -74,6 +75,7 @@ enum Setting: CaseIterable, Hashable {
         case .switchMode: return "Works in any app"
         case .pause: return "Press twice to end the task"
         case .theme: return "Colors of this window"
+        case .updates: return "Asks GitHub once a day. You download and install a new version yourself."
         case .model: return "Sees the screen and decides each action"
         case .effort: return "More is steadier on hard tasks, and slower"
         case .fast: return "OpenAI charges more for them"

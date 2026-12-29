@@ -49,4 +49,5 @@ import Providers
     func shellKey() async -> String?
     func saveKey(_ key: String, for service: ModelService)
     func deleteKey(_ service: ModelService)
+    func latestRelease() async throws -> Release
 }

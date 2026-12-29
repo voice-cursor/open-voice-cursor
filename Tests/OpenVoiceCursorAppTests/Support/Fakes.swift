@@ -132,6 +132,13 @@ extension [Permission: Bool] {
         checkedVoices.append(hearing)
         if let voiceError { throw voiceError }
     }
+    var release: Release?
+    private(set) var releaseCalls = 0
+    func latestRelease() async throws -> Release {
+        releaseCalls += 1
+        guard let release else { throw ProviderError.network }
+        return release
+    }
     var shell: String?
     func shellKey() async -> String? { shell }
     func saveKey(_ key: String, for service: ModelService) { keychains[KeyStore.account(service)] = key }

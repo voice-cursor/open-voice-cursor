@@ -26,6 +26,7 @@ import XCTest
         log.note("command", ["id": "1", "line": "a"])
         now += 0.1
         log.note("do", ["id": "1", "line": #"["click",1,2]"#])
+        now += 0.2
         log.note("did", ["id": "1", "sent": "yes", "receipt": "clicked"])
         log.note("do", ["id": "1", "line": #"["wait"]"#])
         log.note("did", ["id": "1", "error": "cancelled"])
@@ -34,12 +35,37 @@ import XCTest
 
         let task = history.tasks[0]
         XCTAssertEqual([task.said, task.app, task.note], ["Open Notes", "Notes", "Done."])
-        XCTAssertEqual(task.seconds ?? 0, 2, accuracy: 0.001)
+        XCTAssertEqual(task.seconds ?? 0, 2.2, accuracy: 0.001)
         XCTAssertEqual(task.requests.count, 1)
         XCTAssertEqual(task.requests[0].first ?? 0, 0.9, accuracy: 0.001)
         XCTAssertEqual(task.requests[0].commands.map(\.outcome), ["sent", "interrupted"])
         XCTAssertEqual(task.requests[0].commands[0].at, 1, accuracy: 0.001)
+        XCTAssertEqual(task.requests[0].commands[0].took ?? 0, 0.2, accuracy: 0.001)
+        XCTAssertEqual(task.spans.map(\.kind), [.thinking, .acting])
+        XCTAssertEqual([task.time(.thinking), task.time(.acting)].map { ($0 * 10).rounded() }, [9, 2])
+        XCTAssertEqual(TaskPage.summary(task.requests[0]), "first command after 0.9 s · 2 commands, 1 not carried out")
         XCTAssertTrue(written.isEmpty, "nothing goes to disk while recording is off")
+    }
+
+    /// The model is asked while the user still speaks, also when an older task ended long ago.
+    func testARequestCanBeOlderThanItsTask() {
+        let log = makeLog()
+        log.begin("One")
+        log.end(.finished)
+        now += 500
+        log.note("plan", plan("1", "Two"))
+        now += 0.6
+        log.note("command", ["id": "1"])
+        log.begin("Two")
+        log.note("do", ["id": "1", "line": "x"])
+        XCTAssertEqual(history.tasks[0].requests[0].at, -0.6, accuracy: 0.001)
+        XCTAssertEqual(history.tasks[0].spans.map(\.to).map { abs($0) < 0.001 }, [true], "a command that still runs has no length yet")
+    }
+
+    func testTasksOfEarlierVersionsAreStillRead() throws {
+        let old = #"{"id":"1","started":"2026-12-25T10:00:00Z","said":"Open","state":"finished","requests":[{"id":"r","at":0,"message":"","model":"m","effort":"low","app":"","picture":"","first":0.5,"commands":[{"at":0.5,"line":"x","outcome":"sent","receipt":""}]}]}"#
+        let task = try TaskLog.decoder.decode(TaskRecord.self, from: Data(old.utf8))
+        XCTAssertEqual(task.spans.map(\.kind), [.thinking])
     }
 
     func testARequestThatNewerWordsOvertookIsNotShown() {

@@ -26,10 +26,13 @@ struct TaskRecord: Codable, Identifiable, Equatable {
         var outcome: String
         /// What the model is told about it.
         var receipt: String
+        /// Seconds it took. Nil while it runs, and for tasks of earlier versions.
+        var took: Double?
     }
 
     struct Request: Codable, Equatable {
         var id: String
+        /// Seconds since the task began. Below zero when the model was asked while the user still spoke.
         var at: Double
         var message: String
         var model: String
@@ -62,6 +65,32 @@ struct TaskRecord: Codable, Identifiable, Equatable {
         return words.isEmpty || ([said, app, note ?? ""] + requests.flatMap { $0.commands.map(\.line) })
             .contains { $0.localizedCaseInsensitiveContains(words) }
     }
+
+    // MARK: Where the time went
+
+    /// A stretch of time in seconds since the task began.
+    struct Span: Equatable {
+        enum Kind { case thinking, acting }
+        let kind: Kind
+        /// Which request it belongs to.
+        let request: Int
+        let from: Double, to: Double
+    }
+
+    /// Waiting for the first command of each reply, and carrying out its commands. The rest of a reply is still being written
+    /// meanwhile, so the time after the first command counts as acting.
+    var spans: [Span] {
+        requests.enumerated().flatMap { index, request -> [Span] in
+            var spans: [Span] = []
+            if let first = request.first { spans.append(.init(kind: .thinking, request: index, from: request.at, to: request.at + first)) }
+            if let from = request.commands.first?.at, let to = request.commands.compactMap({ line in line.took.map { line.at + $0 } }).max() {
+                spans.append(.init(kind: .acting, request: index, from: from, to: to))
+            }
+            return spans
+        }
+    }
+
+    func time(_ kind: Span.Kind) -> Double { spans.reduce(0) { $1.kind == kind ? $0 + $1.to - $1.from : $0 } }
 
     /// The task as text, for a bug report. No picture is part of it.
     var trace: String {
