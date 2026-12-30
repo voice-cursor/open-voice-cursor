@@ -266,6 +266,22 @@ import XCTest
         }
     }
 
+    func testAPanelThatMacOSTookOutOfEverySpaceComesBack() async throws {
+        let (model, _, _) = await running(FakeBackend(grants: .execute))
+        await drainMain()
+        try await Task.sleep(for: .milliseconds(300))
+        let usual = panel.collectionBehavior
+        XCTAssertTrue(usual.contains(.canJoinAllSpaces))
+        XCTAssertEqual(panel.behaviors, [usual], "a panel that is on its space is left alone")
+
+        model.endSession()
+        await drainMain()
+        panel.isOnSpace = false
+        await model.startExecute()
+        for _ in 0..<100 where panel.behaviors.count < 3 { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(panel.behaviors, [usual, [], usual])
+    }
+
     func testTheStopButtonEndsTheTaskOrTheSession() async {
         let (model, viki, run) = await running(FakeBackend(grants: .execute))
         model.receive(SessionEvent(.started, run: 1), generation: model.generation)
@@ -347,7 +363,13 @@ import XCTest
 final class FakePanel: HUDPanel {
     var hasKeyboard = false
     private(set) var shown = false
+    /// False once macOS has taken the panel out of every space.
+    var isOnSpace = true
+    private(set) var behaviors: [NSWindow.CollectionBehavior] = []
 
+    override var isVisible: Bool { shown }
+    override var isOnActiveSpace: Bool { isOnSpace }
+    override var collectionBehavior: NSWindow.CollectionBehavior { didSet { behaviors.append(collectionBehavior) } }
     override var isKeyWindow: Bool { hasKeyboard }
     override func makeKeyAndOrderFront(_ sender: Any?) { (hasKeyboard, shown) = (true, true) }
     override func orderFrontRegardless() { shown = true }

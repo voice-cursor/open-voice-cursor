@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **News of your coding agents.** A small card under Viki, or in Viki's place without a session, tells you when an agent is done, has failed or needs you. Several lie in a pile that opens under the pointer. A click opens the session, and Viki knows which one you mean by “tell it to go on”. Choose all sessions, only those you gave something to from here, or none in **Settings → General**.
 
+### Fixed
+
+- Viki could stay away for a whole session, although the session ran, after a full-screen or split-view space had been closed.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added
