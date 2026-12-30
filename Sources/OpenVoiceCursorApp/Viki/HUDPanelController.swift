@@ -70,6 +70,8 @@ import SwiftUI
             .store(in: &watches)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.replace() }.store(in: &watches)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .sink { [weak self] _ in self?.panel.returnToSpaces() }.store(in: &watches)
     }
 
     /// Of the display the session works on.
@@ -163,6 +165,7 @@ import SwiftUI
         if visible {
             replace()
             panel.orderFrontRegardless()
+            panel.returnToSpaces()
         } else {
             panel.orderOut(nil)
         }
