@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-30
+
 ### Added
 
 - **News of your coding agents.** A small card under Viki, or in Viki's place without a session, tells you when an agent is done, has failed or needs you. Several lie in a pile that opens under the pointer. A click opens the session, and Viki knows which one you mean by “tell it to go on”. Choose all sessions, only those you gave something to from here, or none in **Settings → General**.
@@ -161,7 +163,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sound without words, such as music, a cough or typing near the microphone, no longer pauses a task as speech that could not be understood. The task goes on from a new picture. Words that were heard and then lost still pause it.
 - Typing into web-based apps that ignore that request, such as Spotify. When an app's focused field cannot be read, Open Voice Cursor asks that app once for its accessibility tree the way VoiceOver does (`AXEnhancedUserInterface`), then reads the field again. Apps that ship the Chromium Embedded Framework are asked at once. No app that reads fine is asked.
 
-[Unreleased]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/voice-cursor/open-voice-cursor/compare/v0.1.0...v0.2.0
