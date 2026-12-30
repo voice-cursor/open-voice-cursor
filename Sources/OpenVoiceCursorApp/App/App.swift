@@ -1,4 +1,5 @@
 import AppKit
+import LiveEngine
 import Combine
 import SwiftUI
 
@@ -66,6 +67,7 @@ enum OpenVoiceCursorMain {
         shortcut = ShortcutKeeper { [weak self] in self?.hud?.switchInput() }
         model.$preferences.sink { [weak self] in self?.apply($0) }.store(in: &watches)
         model.loadSavedKey()
+        ChromeLink.shared.start()
         Task { await model.lookForKey() }
         Task { await model.checkKeys() }
         Task { await model.history.load() }

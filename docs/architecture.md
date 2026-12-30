@@ -45,6 +45,7 @@ Sources/
     Input/       Pointer, keys, text, drags
     Speech/      Microphone to words, answers read aloud
     Overlay/     What the model draws on the screen
+    Browser/     The VoiceCursor Chrome extension: when a page has loaded
   LiveExecution/ Commands/, Speech/, Tasks/, Transport/
   CodingAgents/  The desk and its rules; Codex/, Claude/, System/ (programs and connections)
   Providers/     Models/, Check/, Speech/, Transport/
@@ -70,7 +71,7 @@ flowchart LR
 1. **Words arrive while the user speaks.** `EngineEar` streams speech to the voice service. `DesktopHearing` keeps track of which words have stopped changing.
 2. **The model is asked early.** `EnginePlans` sends the words so far with the newest picture. It does not judge what the words mean; the prompt leaves that to the model.
 3. **Commands run as they stream.** A reply is a list of JSON arrays, one on each line. `DesktopLines` hands over each line once it is whole, `DesktopStep` decodes it, and `EngineSubmission` carries it out while the rest is still being written.
-4. **The result goes back.** The next request carries a new picture and a list of what was sent. *Sent* means that macOS took the input, not that it worked.
+4. **The result goes back.** The next request carries a new picture and a list of what was sent. The picture is taken a second after the reply's last input. When Chrome is in front and the VoiceCursor Chrome extension is connected, `PageSettle` takes it once the page that input started has loaded, or after 0.4 seconds when none started. *Sent* means that macOS took the input, not that it worked.
 5. **The model ends the task** with `done`, `answer`, `ask`, `cancel` or `unfinished`. After `unfinished` it is sent back up to twice to try another way, thinking one step harder. Then the user is told what is missing.
 
 ## Design decisions
