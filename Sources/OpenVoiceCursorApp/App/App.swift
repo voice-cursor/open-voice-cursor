@@ -1,4 +1,5 @@
 import AppKit
+import LiveEngine
 import Combine
 import SwiftUI
 
@@ -69,6 +70,7 @@ enum OpenVoiceCursorMain {
         model.$preferences.map { ($0.codingAgents, $0.agentReminders) }.removeDuplicates(by: ==).receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.model.reminders.follow() }.store(in: &watches)
         model.loadSavedKey()
+        ChromeLink.shared.start()
         Task { await model.lookForKey() }
         Task { await model.checkKeys() }
         Task { await model.history.load() }
