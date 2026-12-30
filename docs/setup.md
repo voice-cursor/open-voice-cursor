@@ -157,6 +157,8 @@ Click a session to read what was said last, send it a message, stop it, or bring
 
 - A session of Codex that is not open keeps your message until its app opens it. Without the Codex app it goes on in Codex's background service.
 - Claude Code takes no message for a session that is not open. **Copy Resume Command** gives you the command that opens it again in a terminal.
+- A card at the top right tells you when an agent is done or needs you. With **Read answers aloud** on and the microphone open, it is also said. **Settings → General** has the choice between all sessions, those you gave a message or task to since the app was opened, and none.
+- An approval that Codex waits for in its app or in an editor cannot be seen from outside, so there is no card for it. A card can come some seconds late, and work that begins and ends within 20 seconds can be missed.
 - Orca has to be running. It passes messages to its chats, not to agents in its terminals. Agents it runs on other computers are not shown.
 
 Claude Code needs version 2.1.145 or later (`claude update`). A new task goes to the Codex or Claude app if you have it. Otherwise it runs in Codex's background service or in a background session of Claude Code. Sessions in an app, and Claude Code in a terminal, can only be stopped in their own window.

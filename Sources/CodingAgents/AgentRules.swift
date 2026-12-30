@@ -44,6 +44,12 @@ enum AgentRules {
         }
     }
 
+    /// Whether the agent's own list has this one of Orca's too. Codex and Claude Code list those in a terminal themselves.
+    static func isTwin(_ agent: AgentSession, beside own: [AgentSession]) -> Bool {
+        guard case .orca(let name, let isChat) = agent.host else { return false }
+        return isChat ? onlyInOrca([agent], beside: own).isEmpty : [AgentApp.codex.name, AgentApp.claude.name].contains(name)
+    }
+
     /// Why a session cannot be stopped from here.
     static func stopRefusal(for session: AgentSession) -> String? {
         switch session.host {

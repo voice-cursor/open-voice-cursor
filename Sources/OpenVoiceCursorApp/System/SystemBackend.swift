@@ -80,6 +80,10 @@ import Providers
     func deleteKey(_ service: ModelService) { KeyStore.delete(service) }
 
     let agents: any AgentShelf = CodingAgents()
+    var secondsSinceInput: Double {
+        // All bits set stands for any kind of event.
+        CGEventType(rawValue: ~0).map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) } ?? 0
+    }
 
     func latestRelease() async throws -> Release { try await Release.latest() }
 

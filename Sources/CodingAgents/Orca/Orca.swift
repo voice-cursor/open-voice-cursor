@@ -5,7 +5,7 @@ struct Orca: Sendable {
     let programs: Programs
     private static let bundle = "com.stablyai.orca"
 
-    static var isInstalled: Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil }
+    static var place: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) }
     /// Its command would open the app, so it is only asked while the app is there.
     static var app: URL? { NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.bundleURL }
 

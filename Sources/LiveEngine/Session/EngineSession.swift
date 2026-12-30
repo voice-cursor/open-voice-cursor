@@ -44,6 +44,8 @@ public final class EngineSession {
     public var lastUserPress: ContinuousClock.Instant? { interaction.lastPress }
     /// The user talks to the session, also while a lost microphone is opened again. Answers are only spoken then.
     public var isVoiceOn = false { didSet { desktop?.isVoiceOn = isVoiceOn } }
+    /// The coding agents' news the user was shown last.
+    public var reminders: [EngineReminder] = [] { didSet { desktop?.reminders = reminders } }
     /// The display the picture shows.
     public var displayID: CGDirectDisplayID? { window.screenID }
     /// The model has put words on the screen, so its answer need not be shown twice.
@@ -97,6 +99,7 @@ public final class EngineSession {
             let desktop = EngineDesktop(provider: provider, window: window, settings: settings)
             self.desktop = desktop
             desktop.isVoiceOn = isVoiceOn
+            desktop.reminders = reminders
             interaction.onOwnWindow = { [weak desktop] in
                 let note = "That input reached an Open Voice Cursor window, which the picture leaves out, and was not "
                     + "carried out."
@@ -152,6 +155,12 @@ public final class EngineSession {
         } else {
             desktop.submit(text)
         }
+    }
+
+    /// Reads news of the app aloud, when answers are read aloud and nothing else goes on.
+    public func say(_ words: String) {
+        guard let desktop, !isOver, !isTyping, hasVoice, desktop.readsAloud, !desktop.running, reply.words == nil else { return }
+        reply.say(words)
     }
 
     /// Ends the task for good. The session goes on.

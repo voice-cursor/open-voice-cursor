@@ -23,7 +23,7 @@ struct AgentPage: View {
             while !Task.isCancelled {
                 if NSApp?.occlusionState.contains(.visible) == true {
                     await board.read(id)
-                    await board.lookForOpen()
+                    await board.lookForOpen(after: 4)
                 }
                 try? await Task.sleep(for: .seconds(board.find(id)?.state == .closed ? 20 : 5))
             }

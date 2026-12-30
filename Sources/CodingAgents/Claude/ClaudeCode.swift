@@ -46,7 +46,8 @@ struct ClaudeCode: Sendable {
 
     func read(_ session: AgentSession) -> AgentReading {
         guard let record = record(of: session.id) else { return AgentReading() }
-        var reading = AgentReading(entries: ClaudeRecord.entries(ClaudeRecord.lines(of: record, last: 1_500_000)))
+        let lines = ClaudeRecord.lines(of: record, last: 1_500_000)
+        var reading = AgentReading(entries: ClaudeRecord.entries(lines), ending: ClaudeRecord.ending(lines))
         if session.status == .waitingForApproval { reading.approval = reading.entries.last { $0.speaker == .action }?.text }
         return reading
     }

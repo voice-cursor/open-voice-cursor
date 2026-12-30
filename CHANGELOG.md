@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **News of your coding agents.** A small card under Viki, or in Viki's place without a session, tells you when an agent is done, has failed or needs you. Several lie in a pile that opens under the pointer. A click opens the session, and Viki knows which one you mean by “tell it to go on”. Choose all sessions, only those you gave something to from here, or none in **Settings → General**.
+
 ### Changed
 
 - **Faster in Chrome with the VoiceCursor Chrome extension.** When the extension is installed and Chrome is in front, the next picture comes once the page has loaded, or after 0.4 seconds when nothing started loading, instead of a fixed second later. Only the address and loading state of your tabs are read, and they stay on your Mac.

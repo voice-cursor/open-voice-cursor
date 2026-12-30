@@ -40,6 +40,7 @@ extension EngineDesktop {
         )
         context.languages = settings.languages
         context.saveFolder = settings.saveFolder
+        if settings.codingAgents { context.reminders = reminders }
         context.held = held.summary
         context.pointer = pointer(on: view)
         context.focus = view.focusDescription

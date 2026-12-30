@@ -78,6 +78,7 @@ struct AgentReading: Sendable, Equatable {
     var entries: [AgentEntry] = []
     /// What it wants to be allowed to do, when the record says so.
     var approval: String?
+    var ending: AgentEnding?
 }
 
 /// What is known of a message after it was handed over.

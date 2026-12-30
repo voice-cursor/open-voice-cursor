@@ -49,6 +49,8 @@ import Providers
     // MARK: Tasks
 
     func apply(_ preferences: Preferences) { session.settings.take(preferences) }
+    func setReminders(_ reminders: [EngineReminder]) { session.reminders = reminders }
+    func say(_ words: String) { if !closed { session.say(words) } }
     func setTyping(_ typing: Bool) { session.isTyping = typing }
     var lastUserPress: ContinuousClock.Instant? { session.lastUserPress }
     var displayID: CGDirectDisplayID? { session.displayID }

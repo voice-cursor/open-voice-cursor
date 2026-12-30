@@ -66,6 +66,9 @@ enum OpenVoiceCursorMain {
         makeHUD()
         shortcut = ShortcutKeeper { [weak self] in self?.hud?.switchInput() }
         model.$preferences.sink { [weak self] in self?.apply($0) }.store(in: &watches)
+        model.reminders.isInView = { [weak self] id in self?.window?.isKeyWindow == true && self?.place.page == .agent(id) }
+        model.$preferences.map { ($0.codingAgents, $0.agentReminders) }.removeDuplicates(by: ==).receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.model.reminders.follow() }.store(in: &watches)
         model.loadSavedKey()
         ChromeLink.shared.start()
         Task { await model.lookForKey() }
@@ -82,6 +85,7 @@ enum OpenVoiceCursorMain {
             },
             showHome: { [weak self] in self?.showWorkbench(.home) },
             showTask: { [weak self] in self?.showLastTask() },
+            showAgent: { [weak self] in self?.showWorkbench($0.map { .agent($0) } ?? .agents) },
             showSettings: { [weak self] in self?.showSettings($0) })
         hud = makePanel.map { HUDPanelController(model: model, actions: actions, makePanel: $0) }
             ?? HUDPanelController(model: model, actions: actions)
