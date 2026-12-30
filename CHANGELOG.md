@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A task could sit still for minutes after the model had already said what to do next, such as looking again or finishing, while the rest of its reply never came. The task now goes on 3 seconds after that command.
+
 ## [0.3.1] - 2026-12-30
 
 ### Added
