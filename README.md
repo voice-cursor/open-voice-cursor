@@ -134,6 +134,10 @@ Speed Grid shows ten targets, one at a time, on an 8 × 8 grid, and the agent ha
 
 The open-source agents all ran on `gpt-6.1-terra`. Quick is [Thinking effort](docs/setup.md#thinking-effort) `none`; Standard is `low`, the default. These figures and the 2048 demo are from the earlier engine, and the current one has not been measured on either yet. [All runs and conditions](docs/arena.md#numbers-used-in-the-readme) · [Benchmarks you can run](Benchmarks/README.md)
 
+## Long tasks
+
+On 69 tasks of [OSWorld 2.1](https://github.com/xlang-ai/OSWorld-V2) that we ported to macOS virtual machines, Open Voice Cursor averaged 0.55 and OpenAI's Skydive 0.46, one attempt each. The port and the runs are ours, so this is not an official OSWorld score. [Every task and the conditions](docs/osworld.md) · [Why the two differ](docs/skydive.md)
+
 ## Safety and privacy
 
 > [!WARNING]
@@ -154,6 +158,10 @@ Read [Privacy, cost and safety](docs/privacy-and-safety.md) before you give it r
 | [Architecture](docs/architecture.md) | Modules, how a task runs, design decisions, where to make common changes |
 | [Test notes](docs/arena.md) | How the speed figures and demos were made |
 | [Benchmarks](Benchmarks/README.md) | Real desktop tasks for this and other agents |
+| [OSWorld 2.1 on macOS](docs/osworld.md) | Long tasks, task by task, next to OpenAI's Skydive |
+| [How Skydive works](docs/skydive.md) | Video against pictures, and what this app does about it |
+| [Related projects](docs/related-projects.md) | 32 other open-source computer-use agents, as we read their code |
+| [Evaluation skills](Benchmarks/skills/README.md) | Building the test image, comparing runs, A/B testing a change |
 
 ## Contributing
 

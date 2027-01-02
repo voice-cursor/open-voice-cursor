@@ -49,3 +49,7 @@ Not covered: speech. Every request is typed, so nothing here measures the microp
 Agents take turns within each task, and the first one changes from task to task. Every attempt gets a new number in its file names and sums, so it cannot find the work of the one before.
 
 Everything goes to `Benchmarks/runs/`, which Git ignores: `results.jsonl`, `summary.md`, and for each attempt the screenshots and the files it made. Screenshots show your desktop; look at them before you share any. Files with the number of an attempt are moved there from the Desktop and Downloads. Windows that a task opened are closed without saving, unless somebody touched the Mac meanwhile. The benchmark deletes nothing. `--list` does not show what a task leaves behind; `leaves` in [tasks.py](tasks.py) does.
+
+## Long tasks in virtual machines
+
+[OSWorld 2.1 on macOS](../docs/osworld.md) has our results on long tasks. [skills](skills/README.md) has the method: building the test image, comparing two runs task by task, and A/B testing a change.
