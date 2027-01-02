@@ -38,7 +38,7 @@ The cost is in what the model service has to accept: a video stream and audio go
 | Commands that run as they stream | The reply is one JSON array per line. Each line runs as soon as it is complete, while the rest is still being written. |
 | One model that hears and sees | The voice service streams words while the user speaks. `EnginePlans` sends the words so far and the newest picture to the model early, so work can start before the sentence ends. |
 | A session that stays open | One WebSocket for the whole session with OpenAI. Each request sends only what is new, and `EngineReadyLine` opens the connection ahead with the fixed instructions. |
-| Commands tied to a frame, refused after user input | The user's own click, scroll or key drops the rest of the reply, and the task goes on from a new picture once their hands have been still for 0.7 s. Tying each command to its picture's time is planned: [frame times on commands](https://github.com/voice-cursor/open-voice-cursor/issues). |
+| Commands tied to a frame, refused after user input | The user's own click, scroll or key drops the rest of the reply, and the task goes on from a new picture once their hands have been still for 0.7 s. Tying each command to its picture's time is planned: [#37](https://github.com/voice-cursor/open-voice-cursor/issues/37). |
 | A result for each command | The next request lists what was sent, and a refused input or an unreadable reply is reported to the model. |
 | Stop and hang up | `done`, `answer`, `ask`, `cancel` or `unfinished`. After `unfinished` the task is sent back up to twice, thinking one step harder. |
 | No spoken answers | Answers can be read aloud; this is off by default. |
@@ -54,8 +54,8 @@ The cost is in what the model service has to accept: a video stream and audio go
 
 ## What we are taking from Skydive next
 
-1. **Frame times on commands.** Stamp each reply with the time of the picture it was based on, and refuse a command when the user's input came after that picture. This needs no video.
-2. **Time and state in the context.** Tell the model how much time has passed, which keys are held and which commands took effect.
-3. **Per-command timing.** Record capture to ready, ready to start, and execution for each command, as Skydive's telemetry does, so that changes can be measured step by step.
+1. **Frame times on commands.** Stamp each reply with the time of the picture it was based on, and refuse a command when the user's input came after that picture. This needs no video. [#37](https://github.com/voice-cursor/open-voice-cursor/issues/37)
+2. **Time and state in the context.** Tell the model how much time has passed, which keys are held and which commands took effect. [#41](https://github.com/voice-cursor/open-voice-cursor/issues/41)
+3. **Per-command timing.** Record capture to ready, ready to start, and execution for each command, as Skydive's telemetry does, so that changes can be measured step by step. [#41](https://github.com/voice-cursor/open-voice-cursor/issues/41)
 
 Other ideas, from the [open-source projects we studied](related-projects.md), wait for an A/B test before we build them.

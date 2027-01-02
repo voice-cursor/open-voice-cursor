@@ -32,12 +32,12 @@ Star counts are given with the date and the place we read them. Licenses are as 
 
 In order of expected value. None of these is measured in Open Voice Cursor yet.
 
-1. **Frame time on commands.** Stamp each reply with the capture time of the picture it was based on, and refuse a command when the user's input came after it. Skydive does this (skydive-sdk, jarvis-arc); FlashCUA tells the model how long after the last action each picture was taken; Doppio and MiniSkydive require the picture to be newer than the input.
-2. **A fresh model checks before `done`.** benson, Mars-CRM OpenSkydive, Dive Makeup, open-skydive, Freefall and MiniSkydive.
-3. **Take the picture when the screen settles.** Outside Chrome, instead of a fixed 1 s. NanoSkydive, skyfall, Wingsuit, benson, icode-dive, kalino, StarDive, AmphionLive and others; thresholds above.
+1. **Frame time on commands.** [#37](https://github.com/voice-cursor/open-voice-cursor/issues/37) Stamp each reply with the capture time of the picture it was based on, and refuse a command when the user's input came after it. Skydive does this (skydive-sdk, jarvis-arc); FlashCUA tells the model how long after the last action each picture was taken; Doppio and MiniSkydive require the picture to be newer than the input.
+2. **A fresh model checks before `done`.** [#38](https://github.com/voice-cursor/open-voice-cursor/issues/38) benson, Mars-CRM OpenSkydive, Dive Makeup, open-skydive, Freefall and MiniSkydive.
+3. **Take the picture when the screen settles.** [#39](https://github.com/voice-cursor/open-voice-cursor/issues/39) Outside Chrome, instead of a fixed 1 s. NanoSkydive, skyfall, Wingsuit, benson, icode-dive, kalino, StarDive, AmphionLive and others; thresholds above.
 4. **Check the picture is still current before acting.** StarDive, icode-dive, SkyDuplex, Valen-Skydive, AmphionLive, TipTour.
-5. **Tell the model when nothing changed.** Jiwa and OpenSky compare pixels near the click and say "no visible change, do not repeat"; voicedive, AmphionLive and StarDive do similar.
-6. **Background input.** Act without moving the user's pointer: Mars-CRM OpenSkydive (window-targeted events and SkyLight), Freefall, open-skydive and StarDive (AX and `CGEventPostToPid`). This changes how Open Voice Cursor sends input, so it needs a design first.
+5. **Tell the model when nothing changed.** [#40](https://github.com/voice-cursor/open-voice-cursor/issues/40) Jiwa and OpenSky compare pixels near the click and say "no visible change, do not repeat"; voicedive, AmphionLive and StarDive do similar.
+6. **Background input.** [#42](https://github.com/voice-cursor/open-voice-cursor/issues/42) Act without moving the user's pointer: Mars-CRM OpenSkydive (window-targeted events and SkyLight), Freefall, open-skydive and StarDive (AX and `CGEventPostToPid`). This changes how Open Voice Cursor sends input, so it needs a design first.
 7. **A local model picks from AX candidates.** localdive, skyfall, voicedive and Doppio have a small model choose a numbered element instead of writing an action. They report this on tasks of one to three steps.
 8. **Act while the user is still speaking.** kalino runs easy-to-undo steps from partial speech; BUA Dive cancels queued actions and replans when the user corrects themselves; MiniSkydive and SkydiveLight feed partial transcripts to the model.
 9. **Draw the cursor or the last click into the picture.** OpenSkydive (approximatelabs) draws the cursor; MiniSkydive and Dive Makeup draw a red cross at the last click; Skydive composites the cursor into its video.
