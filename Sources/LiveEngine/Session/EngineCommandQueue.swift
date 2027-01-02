@@ -35,10 +35,16 @@ internal final class EngineCommandQueue {
 
     internal func bind(_ task: UUID, view: EngineDesktopInput) -> Ticket {
         invalidate()
-        return schedule.bind(task: task, frame: view.picture?.displayTime)
+        return schedule.bind(task: task, frame: view.picture?.displayTime, seen: view.seenAt)
     }
 
     internal func owns(_ ticket: Ticket) -> Bool { schedule.current == ticket }
+
+    /// The user's own click, scroll or key, at a time on the clock of the pictures.
+    internal func userActed(at time: UInt64) { schedule.userActed(at: time) }
+
+    /// False when the user's own input came after the picture the ticket's reply was written for.
+    internal func isCurrent(_ ticket: Ticket) -> Bool { schedule.isCurrent(ticket) }
 
     /// Where the lane stands, for the trace when the loop stops moving.
     internal var state: String {

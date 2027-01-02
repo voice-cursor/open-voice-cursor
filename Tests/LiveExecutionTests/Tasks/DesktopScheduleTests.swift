@@ -45,4 +45,24 @@ internal struct DesktopScheduleTests {
         let duplicateClaim = lane.claim(next)
         #expect(!duplicateClaim)
     }
+
+    @Test internal func theUsersOwnInputAfterTheLookStopsTheReply() {
+        var lane = DesktopSchedule()
+        let task = UUID()
+        // Nothing the user did yet: any reply may go out.
+        let first = lane.bind(task: task, frame: 10, seen: 20)
+        #expect(lane.isCurrent(first))
+        // The user clicked after the picture was read, while the request was on its way.
+        lane.userActed(at: 25)
+        #expect(!lane.isCurrent(first))
+        // A late report of an earlier input does not undo a later one.
+        lane.userActed(at: 22)
+        #expect(lane.userInput == 25)
+        // The screen did not change: the frame is as old as before, but the look is new.
+        let next = lane.bind(task: task, frame: 10, seen: 30)
+        #expect(lane.isCurrent(next))
+        // A reply with no picture is left alone.
+        let blind = lane.bind(task: task, frame: nil)
+        #expect(lane.isCurrent(blind))
+    }
 }

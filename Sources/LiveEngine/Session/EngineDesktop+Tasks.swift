@@ -99,6 +99,8 @@ extension EngineDesktop {
             + "All held keys, modifiers, and mouse buttons were released."
         if receipts.last != note { receipts.append(note) }
         userInputAt = .now
+        // On the clock of the pictures, so that a reply asked before this input, still on its way, is not carried out.
+        lane.userActed(at: mach_absolute_time())
         held.releaseAll()
         submission?.close(EngineSubmission.Failure.changedScene)
     }

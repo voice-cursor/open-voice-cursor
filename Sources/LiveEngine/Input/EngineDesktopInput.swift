@@ -16,6 +16,8 @@ internal struct EngineDesktopInput {
     internal let selectedText: String?
     /// The display the picture shows. Its coordinates mean nothing on another one.
     internal let screen: CGDirectDisplayID?
+    /// When the picture was read, on the clock of the pictures and of the user's input.
+    internal let seenAt = mach_absolute_time()
 
     internal init(_ window: EngineWindow) throws {
         try window.check()
