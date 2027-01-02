@@ -2,14 +2,14 @@
 
 This page surveys 32 open-source projects that, like Open Voice Cursor, try to do what OpenAI's Skydive does: an agent that sees the screen and works the computer in real time, often by voice. We read them between 2027-01-01 and 2027-01-02. We found them by searching GitHub for Skydive alternatives and real-time computer use, and in the [awesome-skydive-alternatives](https://github.com/manuelpaulo/awesome-skydive-alternatives) list, and picked them by stars and by distinct technique. For each project we say what it does, what it reports, and what we would take from it or measure. [How Skydive works](skydive.md) covers Skydive itself.
 
-> **How to read this page.** This is our reading of each project's source code and documentation at the commit and date listed, without running it. For this survey we did not build, install or run any of these projects. (Separately, [arena.md](arena.md) has our own runs of Freefall, OpenSky and NanoSkydive on three simulated tasks.) Numbers a project publishes are given as "they report", with the conditions they state; they are not our measurements. These projects change quickly, so parts of this page will go out of date. Each project's source code and documentation are the authority. If we got something wrong, please open an issue or a pull request.
+> **How to read this page.** This is our reading of each project's source code and documentation at the commit and date listed, without running it. For this survey we did not build, install or run any of these projects. (Separately, [arena.md](arena.md) has our own runs of Freefall and OpenSky on three simulated tasks, and of NanoSkydive on one.) Numbers a project publishes are given as "they report", with the conditions they state; they are not our measurements. These projects change quickly, so parts of this page will go out of date. Each project's source code and documentation are the authority. If we got something wrong, please open an issue or a pull request.
 
-Star counts are given with the date and the place we read them. Licenses are as stated in each repository.
+Star counts, where we have them, are given with the date and the place we read them. Licenses are as stated in each repository.
 
 ## Open Voice Cursor, for reference
 
 - The model writes one command per line, and each line runs as soon as it arrives, while the rest of the reply is still being written.
-- Pictures come from a 30 fps ScreenCaptureKit stream. In Chrome the picture is taken when the page has settled (`PageSettle`), which cut 27% off the time of 11 short web tasks against a fixed 1 s wait, with every run passing. Elsewhere the picture is taken 1 s after the last input.
+- Pictures come from a 30 fps ScreenCaptureKit stream. In Chrome the picture is taken when the page has settled (`PageSettle`), which cut 27% off the time of 11 short web tasks against a fixed 1 s wait (sum of per-task medians over three runs; a twelfth task that waits for a video to play is left out, and with it the cut is 10%), with every run passing. Elsewhere the picture is taken 1 s after the last input.
 - Synthetic events are marked, and the user's own click, scroll or key drops the rest of the reply.
 - The model can end with `unfinished`, and the task is then sent back up to twice.
 - Coding work is handed to Codex or Claude Code.
@@ -17,16 +17,16 @@ Star counts are given with the date and the place we read them. Licenses are as 
 
 ## What we found across projects
 
-- **Pictures, not video, for most.** Most projects on cloud models send the model one screenshot per step, as Open Voice Cursor does, often with an accessibility (AX) element list beside it. Many keep a ScreenCaptureKit stream running only to tell when the screen changes. The ones that send the model frames while it works are SkydiveLight (frames appended to a running request on a self-hosted server), FlashCUA (video deltas to its own server) and the realtime-model modes of OpenSky, open-skydive, StarDive, icode-dive and others (about 1 fps).
-- **Sub-300 ms steps come from self-hosted, tuned models.** FlashCUA reports about 100 ms per step on a B300 GPU; OpenSkydive (approximatelabs) reports 112–130 ms per model call on an RTX PRO 6000; SkydiveLight reports 89 ms time to first token on H200s. Projects on cloud models report from about 0.8 s (MiniSkydive, first action, DeepSeek API) to several seconds per step.
+- **Pictures, not video, for most.** Most projects on cloud models send the model one screenshot per step, as Open Voice Cursor does, often with an accessibility (AX) element list beside it. Many keep a ScreenCaptureKit stream running only to tell when the screen changes. The ones that send the model frames while it works are SkydiveLight (frames appended to a running request on a self-hosted server), FlashCUA (video deltas to its own server) and the realtime-model modes of OpenSky, open-skydive, StarDive, icode-dive and others (about 1–2 fps).
+- **Sub-300 ms steps come from self-hosted, tuned models.** FlashCUA reports about 100 ms per step on a B300 GPU; OpenSkydive (approximatelabs) reports 112–130 ms per model call on an RTX PRO 6000; SkydiveLight reports that adding a frame to a running request took time to first token from 124.5 to 88.5 ms on H200s. Projects on cloud models report from about 0.8 s (MiniSkydive, first action, DeepSeek API) to several seconds per step.
 - **Many wait for the screen to settle instead of a fixed delay.** Thresholds we found: NanoSkydive polls every 40 ms, up to 0.6 s; skyfall waits for 80 ms of AX quiet, at most 0.6 s, 1.5 s without notifications; Wingsuit wants 2 still frames 60 ms apart, at most 0.8 s; benson returns 160 ms after the last change or 0.65 s with no change, at most 1.5 s; icode-dive polls every 100 ms and wants 100 ms still, at most 1.2 s; kalino wants 0.15 s still, stops waiting after 0.4 s with no change, at most 1.5 s; Versailles 100 ms quiet, at most 450 ms; BUA Dive waits 75 ms for a change to start and up to 135 ms for it to stop; Freefall, open-skydive and StarDive take the first changed frame, at most 1.5 s; AmphionLive and Jiwa check at 80/160/260 ms and 120/180/260 ms; SkydiveLight takes the first frame 25 ms after input starts. None of them publishes an A/B against a fixed wait.
-- **Several check that the picture is still current before acting.** StarDive compares a 64×64 patch around the target, icode-dive a thumbnail (over 1% different is refused), SkyDuplex takes a new picture 17 ms before acting, Valen-Skydive drops a plan if the screen changes while it is written, AmphionLive and TipTour look again before each action, and NOCA binds each action to an observation id. Skydive itself ties every command to the capture time of its frame.
+- **Several check that the picture is still current before acting.** StarDive compares a 64×64 patch around the target, icode-dive a thumbnail (over 1% different is refused), SkyDuplex takes a new picture 17 ms after an action is decoded and before it runs, Valen-Skydive drops a plan if the screen changes while it is written, AmphionLive and TipTour look again before each action, and NOCA binds each action to an observation id. Skydive itself ties every command to the capture time of its frame. Apart from that last one, these compare the target area before acting, which Open Voice Cursor's rules rule out today ([AGENTS.md](../AGENTS.md): no target check before a click).
 - **Several have a second model check `done`.** benson (a fresh model that sees only the request, the steps and the screen), Mars-CRM OpenSkydive (a blind judge), Dive Makeup (a reflector), Freefall and open-skydive (a fast decider on the settled frame), MiniSkydive (a thinking pass after every burst), SkyCUA (slow path confirms), NOCA (an assessor that needs cited evidence) and NanoSkydive (an instruction model).
 - **Running commands while the reply streams is split.** About a dozen run each command as soon as it is complete: NanoSkydive, Freefall, open-skydive, StarDive, Versailles, BUA Dive, Doppio, benson, MiniSkydive, FlashCUA, SkydiveLight and Mars-CRM OpenSkydive. Others wait for the whole reply or take one action per model call.
 - **Many put AX first.** Versailles, BUA Dive, Wingsuit, voicedive, skyfall, localdive, Mars-CRM OpenSkydive, openSkydive (ThinkFlowLab) and Doppio mostly click AX elements by id or press them with `AXPress`, with pixel clicks as the fallback.
 - **Few act without the real pointer.** Mars-CRM OpenSkydive posts window-targeted events to the target process, including through private SkyLight calls for Chromium and Electron. Freefall, open-skydive and StarDive have a background mode built on AX and `CGEventPostToPid`, and say where it fails (Chromium pages, file panels, scrolling).
 - **About half mark their synthetic events.** Those that do (Freefall, BUA Dive, kalino, benson, skyfall, Versailles, Dive Makeup, MiniSkydive, FlashCUA and others) use `eventSourceUserData`, as Open Voice Cursor does. The others tell their own input from the user's by pointer position, idle time or HID event counters.
-- **No matched long-task comparison.** None of the 32 publishes a long-task benchmark run under the same conditions as OpenAI Skydive. The published comparisons are on short tasks or games: MiniSkydive's Skydive-Arena (Skydive 814.7, MiniSkydive 453.0), Mars-CRM OpenSkydive's 10 everyday tasks (Skydive 9/10, theirs 7/10) and kalino's SkyBench form (both 3/3; Skydive 24 s, kalino 68 s). FlashCUA's blog lists Skydive results on CUA-Speedrun OSWorld-50; we did not check how those Skydive runs were set up.
+- **Published comparisons with Skydive.** MiniSkydive's Skydive-Arena (13 games, 0–1000 each, higher is better: Skydive 814.7, MiniSkydive 453.0), Mars-CRM OpenSkydive's 10 everyday tasks (Skydive 9/10, theirs 7/10), kalino's SkyBench form (both 3/3; Skydive 24 s, kalino 68 s) and FlashCUA's CUA-Speedrun OSWorld-50 table (Skydive 88.3% with a 7.98 s median, FlashCUA 75.8% with 6.36 s). We found no long-task benchmark on macOS.
 
 ## Ideas we plan to test in Open Voice Cursor
 
@@ -35,11 +35,11 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 1. **Frame time on commands.** [#37](https://github.com/voice-cursor/open-voice-cursor/issues/37) Stamp each reply with the capture time of the picture it was based on, and refuse a command when the user's input came after it. Skydive does this (skydive-sdk, jarvis-arc); FlashCUA tells the model how long after the last action each picture was taken; Doppio and MiniSkydive require the picture to be newer than the input.
 2. **A fresh model checks before `done`.** [#38](https://github.com/voice-cursor/open-voice-cursor/issues/38) benson, Mars-CRM OpenSkydive, Dive Makeup, open-skydive, Freefall and MiniSkydive.
 3. **Take the picture when the screen settles.** [#39](https://github.com/voice-cursor/open-voice-cursor/issues/39) Outside Chrome, instead of a fixed 1 s. NanoSkydive, skyfall, Wingsuit, benson, icode-dive, kalino, StarDive, AmphionLive and others; thresholds above.
-4. **Check the picture is still current before acting.** StarDive, icode-dive, SkyDuplex, Valen-Skydive, AmphionLive, TipTour.
+4. **Check the picture is still current before acting.** StarDive, icode-dive, SkyDuplex, Valen-Skydive, AmphionLive, TipTour. Comparing the target area before a click conflicts with the rule in [AGENTS.md](../AGENTS.md) that the engine checks no target, so this needs a decision on that rule first; [#37](https://github.com/voice-cursor/open-voice-cursor/issues/37) covers the part that does not.
 5. **Tell the model when nothing changed.** [#40](https://github.com/voice-cursor/open-voice-cursor/issues/40) Jiwa and OpenSky compare pixels near the click and say "no visible change, do not repeat"; voicedive, AmphionLive and StarDive do similar.
 6. **Background input.** [#42](https://github.com/voice-cursor/open-voice-cursor/issues/42) Act without moving the user's pointer: Mars-CRM OpenSkydive (window-targeted events and SkyLight), Freefall, open-skydive and StarDive (AX and `CGEventPostToPid`). This changes how Open Voice Cursor sends input, so it needs a design first.
 7. **A local model picks from AX candidates.** localdive, skyfall, voicedive and Doppio have a small model choose a numbered element instead of writing an action. They report this on tasks of one to three steps.
-8. **Act while the user is still speaking.** kalino runs easy-to-undo steps from partial speech; BUA Dive cancels queued actions and replans when the user corrects themselves; MiniSkydive and SkydiveLight feed partial transcripts to the model.
+8. **Act while the user is still speaking.** kalino runs easy-to-undo steps from partial speech; BUA Dive cancels queued actions and replans when the user corrects themselves; MiniSkydive and SkydiveLight feed partial transcripts to the model. Open Voice Cursor already starts on clear words while the user speaks; kalino's fixed list of step kinds that may run early is the kind of rule AGENTS.md leaves out.
 9. **Draw the cursor or the last click into the picture.** OpenSkydive (approximatelabs) draws the cursor; MiniSkydive and Dive Makeup draw a red cross at the last click; Skydive composites the cursor into its video.
 
 ## Summary
@@ -128,7 +128,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Actions.** `AXPress` first; if it times out they do not add a real click ("a real click could press it twice"). Mouse clicks hit-test the target first. Synthetic input is recognised by three checks: tag, non-HID source, own PID.
 - **Voice.** Local STT, wake word with a 25 s follow-up window, system TTS.
 - **They report** component benchmarks: decision model latency about 176 ms p50, and planner-quality scenes on drawn interfaces.
-- **For us.** The three-way check for synthetic events, and the 12/12 result on early requests before settling.
+- **For us.** The three-way check for synthetic events, and their finding that a request sent before the screen settled saw the window change afterwards in 12 of 12 device trials.
 
 ### BUA Dive
 
@@ -144,7 +144,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 
 ### open-skydive
 
-[Anil-matcha/open-skydive](https://github.com/Anil-matcha/open-skydive) · read at `6bfd3c2` (2026-12-28) · 5,107 stars (GitHub search, 2027-01-02)
+[Anil-matcha/open-skydive](https://github.com/Anil-matcha/open-skydive) · read at `6bfd3c2` (2026-12-28) · 5,107 stars (GitHub search, 2027-01-02) · MIT
 
 - **Approach.** A line-DSL planner, a fast decider, a Swift client and a Python brain.
 - **Screen.** 4 fps `SCStream` with a 96×60 change gate; one picture per turn plus an AX table. `_settle` waits for the first changed frame after the action, at most 1.5 s. During streaming it checks every 0.1 s for large changes it did not cause and asks the decider whether to replan.
@@ -168,7 +168,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 
 ### Jiwa
 
-[AryaBandhu/jiwa](https://github.com/AryaBandhu/jiwa) · read at `ce31c17` (2026-12-24) · 545 stars (GitHub search, 2027-01-02)
+[AryaBandhu/jiwa](https://github.com/AryaBandhu/jiwa) · read at `ce31c17` (2026-12-24) · 545 stars (GitHub search, 2027-01-02) · MIT
 
 - **Approach.** An Electron app, Windows first. One realtime model listens, sees pictures and calls a `desktop` tool with up to 8 steps.
 - **Screen.** OpenAI Realtime gets one picture per model turn; while the user speaks a picture is taken every 350 ms and the last one is reused if it is under 500 ms old. Gemini Live gets JPEG frames every second when they change.
@@ -199,7 +199,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Model loop.** MiniMax M4 by default, others supported; standard tool calls run after the whole reply; an `act` tool batches 1–8 steps; 24 steps a turn. The same action twice with no screen change is refused.
 - **Voice.** Push-to-talk ASR and TTS; realtime mode with Qwen-Omni or Gemini Live.
 - **They report** 44/48 (Qwen) and 42/48 (Gemini) on 16 tasks in a headless fixture desktop.
-- **For us.** The thumbnail stale check before acting, and the adaptive wait.
+- **For us.** The adaptive wait. Its thumbnail check before acting is a target check, which AGENTS.md rules out today.
 
 ### benson
 
@@ -242,7 +242,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 [Mars-CRM-Agent/OpenSkydive](https://github.com/Mars-CRM-Agent/OpenSkydive) · read at `3408b01` (2027-01-02) · 424 stars (GitHub search, 2027-01-02) · MIT
 
 - **Approach.** An MCP service with `observe` and `act`; one `act` runs a whole plan and waits locally on conditions (`ax_contains`, `ax_absent`, `screen_changed`, `vision`). A built-in planner can be replaced by an external agent such as Claude Code.
-- **Background input.** For AppKit apps, window-targeted `NSEvent`s posted with `postToPid` (window-number fields and a y-coordinate fix). For Chromium and Electron, private SkyLight calls (`SLEventPostToPid`, an "application activated" record, a primer click); a code comment credits the technique to trycua/cua's Cua Driver. `AXPress` as the fallback. They document the limits: scroll events posted to a process are dropped, inactive text views and PencilKit do not respond, some editors need a brief foreground switch.
+- **Background input.** For AppKit apps, window-targeted `NSEvent`s posted with `postToPid` (window-number fields and a y-coordinate fix). For Chromium and Electron, private SkyLight calls (`SLEventPostToPid`, an "application activated" record, a primer click). `AXPress` as the fallback. They document the limits: scroll events posted to a process are dropped, inactive text views and PencilKit do not respond, some editors need a brief foreground switch.
 - **Screen.** Single-window screenshots; AX tree with indexes; optional live video (≤1 fps to the model) with Gemini Live or Doubao realtime. An action on an older capture id fails.
 - **Done.** Before answering, changed apps must have been observed again; then a blind request with no tools compares the request with the before and after state.
 - **Voice.** ASR, an intent check, then a task or steer; optional Gemini Live.
@@ -258,7 +258,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Before acting.** Checks that the app is still in front and the target is still there in a new detection (IoU ≥ 0.6, same label).
 - **Actions.** Through the trycua/cua Rust driver, downloaded at build time; typing through AX, then the clipboard. A teaching mode only points and waits for the user's click.
 - **They report** no benchmark.
-- **For us.** Starting perception when the user starts speaking, the target-continuity check, and the teaching mode, which relates to pointing while speaking.
+- **For us.** Starting perception when the user starts speaking, and the teaching mode, which relates to pointing while speaking. Its target-continuity check is a target check, which AGENTS.md rules out today.
 
 ### StarDive
 
@@ -269,8 +269,8 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Model loop.** Lines run as they are written, 6 a turn, with `StreamGuard`; a decider scores risk for each changing action. 10 turns (16 hard limit), 120 s.
 - **Actions.** Tagged events; Drive by default, and a background mode with `postToPid` and AX.
 - **Voice.** Realtime models with interruption sorted into stop, correct, add and absorb; local ASR options.
-- **They report** the 10-fixture-task results carried over from Freefall and offline speed simulations.
-- **For us.** The patch check before clicks. The license does not allow reuse of the code in an MIT project.
+- **They report** results on 10 fixture tasks and offline speed simulations.
+- **For us.** The wait for the first changed frame after an action. Its patch check before clicks is a target check, which AGENTS.md rules out today. The license does not allow reuse of the code in an MIT project.
 
 ### openSkydive (ThinkFlowLab)
 
@@ -304,8 +304,8 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Screen and timing.** Fixed short waits after actions: 220 ms after a click, 240 ms after a scroll, 260 ms after typing, with `wait` woken early by AX changes.
 - **Model loop.** `gpt-6.1-terra` by default, many providers or logged-in CLIs; a hosted Valen-2B/4B model for grounding and risk. The first action runs before the reply ends.
 - **Actions.** CGEvent to the HID tap, untagged; user takeover is detected from HID event counters, with automatic resume after 3, 6 and 12 s.
-- **They report** 7/12 end-to-end and 25/30 scenarios on Linux X11, and 3 false "done" claims in 21 (`docs/performance.md`).
-- **For us.** `StalePlan` and the HID-counter takeover check as a second signal beside event tags.
+- **They report** 7/12 end-to-end and 25/30 scenarios on Linux X11 with Gemini Helium on a frozen v0.7.1 build, and 3 false "done" claims in 21 (`docs/performance.md`).
+- **For us.** The HID-counter takeover check as a second signal beside event tags, and `StalePlan` (dropping a plan when the screen changes while it is written), close to the recheck in [#39](https://github.com/voice-cursor/open-voice-cursor/issues/39).
 
 ### Dive Makeup
 
@@ -316,7 +316,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Model loop.** Any model or a coding CLI as planner; actions run after the whole reply. After `done:true` a low-thinking reflector checks it, up to two rejections before asking the user.
 - **Actions.** `AXPress` where possible, otherwise tagged CGEvents; after user input a quiet period and then a new picture. A red cross marks the last click on the next screenshot.
 - **Voice.** Final transcript becomes a task; realtime models only in a tutor mode.
-- **They report** 443 (GLM-5.4) and 268–417 (DeepSeek, two runs) on 5 of the 13 Skydive-Arena tasks, and 5.8–8.2 s median per step.
+- **They report** 443 (GLM-5.4) and 268–417 (DeepSeek, two runs) on 5 of the 13 Skydive-Arena games (0–1000 each; not comparable with full-suite scores), and 5.8–8.2 s median per step.
 - **For us.** The reflector before `done`, and drawing the last click into the picture.
 
 ## Self-hosted and fine-tuned models
@@ -330,7 +330,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Model loop.** Qwen4-35B-A3B NVFP4 on one B300 (DeepSeek-V4.1-Flash and others supported), one event per reply in a short `«click!x,y»` format, thinking off, append-only context with prefix caching and older pictures shrunk in the background. `live/DESIGN.md` records that coordinates on a 1000×1000 grid cost 388 tokens of arithmetic and missed a quarter of first clicks, against 16/16 with familiar pixel sizes.
 - **Actions.** Each event runs as soon as it decodes; tagged CGEvents; the real pointer is warped back 60 ms after a click; only an untagged Esc stops.
 - **Voice.** Streaming ASR on a second GPU or the macOS recognizer; 200 ms of silence ends a sentence.
-- **They report** about 100 ms from frame to click, 219 ms a target on Aim Trainer, and 75.8% on CUA-Speedrun OSWorld-50 with a 6.36 s median (blog). The MLX fork reports 282–733 ms a step on an M5 Max, depending on resolution.
+- **They report** about 100 ms from frame to click, 219 ms a target on Aim Trainer, and 75.8% on CUA-Speedrun OSWorld-50 with a 6.36 s median, where the same table lists Skydive at 88.3% with 7.98 s (blog). The MLX fork reports 282–733 ms a step on an M5 Max, depending on resolution.
 - **For us.** The action id in each frame with the "taken X s after your last action" note, and pixel-size coordinates.
 
 ### SkyCUA
@@ -364,14 +364,14 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Actions.** 0–1000 coordinates, zoom on request, AX read-back after typing; untagged CGEvents.
 - **Voice.** Push-to-talk with cloud ASR.
 - **They report** no success rates; evaluation scripts are in the repository.
-- **For us.** The 17 ms re-check before acting, and `<|wait|>` with exponential backoff.
+- **For us.** `<|wait|>` with exponential backoff. Its 17 ms re-check of the target before acting is a target check, which AGENTS.md rules out today.
 
 ### SkydiveLight
 
 [skydivelight/SkydiveLight](https://github.com/skydivelight/SkydiveLight) · read at `bbde021` (2026-12-28) · 301 stars (awesome list, 2027-01-01) · Apache-2.0
 
 - **Approach.** A self-hosted model (DeepSeek-V4.1-Flash on 8×H200 or Qwen4-35B-A3B on 2×H200) on a patched vLLM. New frames and speech drafts are appended to a request that is still generating.
-- **Screen.** 30 fps WebRTC H.264 from the client; the server keeps the latest frame and appends one for the model at 2 Hz in the default config. After input, the first frame captured 25 ms after the input started.
+- **Screen.** 30 fps WebRTC H.264 from the client; the server keeps the latest frame and appends one for the model at 2 Hz in the default config. After an input, the model gets the first frame captured 25 ms after the input started.
 - **Model loop.** Codex CLI as the agent shell over a local Responses bridge; actions are literal calls such as `key('w',1200)`, grouped with millisecond offsets, each sent when its bracket closes. New observations carry receipts for pending actions.
 - **Actions.** Tagged CGEvents; user input drops queued actions.
 - **Voice.** Server ASR; with `early_voice`, drafts and revisions are appended to the running request. Replies appear as captions.
@@ -421,7 +421,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Screen.** Change-gated JPEGs at up to 8 fps, 1–5 per call. After an action it waits 180 ms, then for a frame newer than the action, at most 400 ms; if none, the prompt says the picture may be stale. A red cross marks the last pointer position.
 - **Model loop.** Each decoded line runs at once; interrupted lines are written back to the context. The live desktop prompt asks for one UI action per step. Cycle detection; 36 steps.
 - **Voice.** Local VAD and ASR; partial speech can start a safe step early; new speech cancels queued commands.
-- **They report** 47.5 on OSWorld-Verified (Ubuntu, 360 tasks), 806 ms median first action on 20 tasks, a drop from 47.5 to 21.7 without System 2, and on their Skydive-Arena (13 games) 453.0 against 814.7 for OpenAI Skydive.
+- **They report** 47.5 on OSWorld (their run: Ubuntu, 360 tasks, 30 steps), 806 ms median first action on 20 tasks, a drop from 47.5 to 21.7 without System 2, and on their Skydive-Arena (13 games, 0–1000 each) 453.0 against 814.7 for OpenAI Skydive.
 - **For us.** Their ablation is the strongest evidence for a check step before `done`.
 
 ### AmphionLive
@@ -432,7 +432,7 @@ In order of expected value. None of these is measured in Open Voice Cursor yet.
 - **Screen.** The voice path uses AX only. An optional visual loop (Qwen3-VL-4B, 16 steps, 120 s) takes a screenshot, re-checks a fingerprint before acting, and after acting looks at 80, 160 and 260 ms.
 - **Voice.** A decision every 80 ms with barge-in; it acts after the user finishes, not while they speak.
 - **They report** 811 ms median from end of speech to a complete tool call on an A100 (78 synthesized turns), excluding execution, plus speech benchmarks in their technical report (arXiv 2612.13684).
-- **For us.** Named tools for simple commands, and the fingerprint checks before and after actions.
+- **For us.** Named tools for simple commands, and the check after actions that something changed. Its fingerprint check before actions is a target check, which AGENTS.md rules out today.
 
 ## Protocol research on Skydive
 

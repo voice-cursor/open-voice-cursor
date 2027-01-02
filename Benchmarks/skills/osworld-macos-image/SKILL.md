@@ -27,7 +27,7 @@ Each task runs in a fresh clone of one prepared image, so everything a task need
 | The app starts without a key after a boot | Open Voice Cursor is a login item in the image | Quit it before launching it with the run's environment |
 | A second Word document never opens | Word's subscription window | Leave such tasks out, or sign the image in with a test subscription |
 | A VM fails to start | Listing VMs while one starts | Wait a few seconds after a start before listing |
-| A task waits until its time limit after the agent finished | The harness does not know one of the agent's end commands | Teach it every end command: `done`, `answer`, `ask`, `cancel`, `unfinished` |
+| A task waits until its time limit after the agent finished | The harness does not know one of the agent's end commands | Teach it every end command: `done`, `answer`, `ask`, `cancel`, `unfinished`, and `hangup`, which ends the session |
 | A permission prompt spoils a task | Something took a screenshot inside the running guest | Never capture the screen of a running test guest from inside it |
 
 ## Check before sealing

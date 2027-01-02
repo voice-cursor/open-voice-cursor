@@ -2,14 +2,15 @@
 
 We ran Open Voice Cursor on 78 tasks of [OSWorld 2.1](https://github.com/xlang-ai/OSWorld-V2) that our team ported to macOS virtual machines, and compared it task by task with OpenAI's Skydive on the same port. These are our own measurements, not an official OSWorld result: the port, its macOS graders and the runs are ours, and the port is not public.
 
-**Result:** on the 69 tasks that have a valid score on both sides, Open Voice Cursor averaged **0.55** and Skydive **0.46**. Open Voice Cursor scored higher on 20 tasks, Skydive on 10, and 39 were even (within 0.05). Each side had one attempt per task, so a single task's score is noisy; read the mean, not one row.
+**Result:** on the 69 tasks that have a valid score on both sides, Open Voice Cursor averaged **0.55** and Skydive **0.46**. Open Voice Cursor scored higher on 20 tasks, Skydive on 10, and 39 were even (within 0.05, after rounding scores to two decimals). Each side had one attempt per task, so a single task's score is noisy; read the mean, not one row.
 
 ## What was run
 
 | | Open Voice Cursor | Skydive |
 | --- | --- | --- |
-| Version | Commit `cfb13dc` (0.3.0 with agent reminders, which shipped in 0.3.1) | The Skydive in ChatGPT for Mac, December 2026 |
+| Version | Commit `cfb13dc` (0.3.0 with agent reminders, which shipped in 0.3.1) | The Skydive in ChatGPT for Mac, December 2026 (exact build not recorded) |
 | Model | `gpt-6.1-terra`, Thinking effort `low` (Standard, the default) | Skydive's own model |
+| Picture timing | 1 s after the last input everywhere: this build predates `PageSettle` for Chrome | Live video |
 | When | December 30–31, 2026 | December 2026, run by our team before this comparison |
 | Attempts | One per task | One per task |
 | Time limit | 3,600 s per task | 3,600 s per task |
@@ -37,7 +38,7 @@ Both sides scored 1.0 on 11 tasks and 0 on 13.
 
 ## What made the difference
 
-Earlier builds of Open Voice Cursor scored well below Skydive on the same port. The largest single cause was giving up: the model said it was finished, or asked the user, while work was still missing. Rewording the prompt did not change that when we replayed the recorded moments. A separate end command did: with `["unfinished", why]` the model named what was missing in 19 of 20 replayed give-up moments and in none of 8 finished ones, and it went on in 19 of 19 when it was sent back. The app now sends `unfinished` back up to twice, thinking one step harder each time ([How a task runs](architecture.md#how-a-task-runs)). On the first tasks we tried it on, the mean went from 0.61 (8 tasks, before the change) to 0.76 (9 tasks, all runs after it).
+Earlier builds of Open Voice Cursor scored well below Skydive on the same port. The largest single cause was giving up: the model said it was finished, or asked the user, while work was still missing. Rewording the prompt did not change that when we replayed the recorded moments. A separate end command did: with `["unfinished", why]` the model named what was missing in 19 of 20 replayed give-up moments and in none of 8 finished ones, and it went on in 19 of 19 when it was sent back. The app now sends `unfinished` back up to twice, thinking one step harder each time ([How a task runs](architecture.md#how-a-task-runs)).
 
 Other fixes that came out of these runs: a drag right after another drag was refused as the user's own input ([#25](https://github.com/voice-cursor/open-voice-cursor/pull/25)), and a reply could stall after its last command ([#34](https://github.com/voice-cursor/open-voice-cursor/pull/34)).
 
@@ -49,13 +50,13 @@ Other fixes that came out of these runs: a drag right after another drag was ref
 - **Different times and networks.** Skydive was run before Open Voice Cursor, on the same image and tasks but not side by side.
 - **Time is not comparable.** Open Voice Cursor's time is from delivering the request to the end of the run. Skydive's is the active time recorded in the team's run. Treat the time columns as rough.
 - **Not a leaderboard entry.** The macOS port changes apps, paths and some checks, so these scores cannot be compared with published OSWorld scores on Linux.
-- **Known weakness.** In 51 of 77 tasks, the first reply kept going after asking for a new picture, instead of waiting for it. That is open work.
+- **Known weakness.** In 51 of the 77 tasks with a valid Open Voice Cursor run of build `cfb13dc`, the first reply kept sending commands after asking for a new picture, instead of waiting for it. That is open work.
 
 How to set up such an evaluation and compare two runs: [Benchmarks/skills](../Benchmarks/skills/README.md).
 
 ## Every task
 
-A bold score is more than 0.05 above the other side. `(limit)` means the run reached 3,600 s.
+A bold score is more than 0.05 above the other side, after rounding to two decimals. `(limit)` means the run reached 3,600 s.
 
 | Task | Area | Open Voice Cursor | Skydive | Open Voice Cursor time (s) | Skydive time (s) |
 | --- | --- | ---: | ---: | ---: | ---: |

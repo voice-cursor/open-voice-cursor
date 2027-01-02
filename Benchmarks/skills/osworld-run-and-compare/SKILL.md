@@ -20,7 +20,7 @@ A run is **invalid** when the task could not be judged because of the setup, the
 1. Take, for each task and side, the latest valid run.
 2. Keep only tasks valid on both sides, and say how many you dropped and why.
 3. Report the mean score over those tasks for each side.
-4. Count tasks where one side is more than 0.05 higher, and the ties. Report both sides' full marks and zeros.
+4. Count tasks where one side is more than 0.05 higher (say whether you round first; it changes the count), and the ties. Report both sides' full marks and zeros.
 5. Group by area (office, web, media, CAD and so on): it shows where a difference comes from.
 6. Report time only if both sides measure it the same way. If they do not, say so next to the numbers.
 

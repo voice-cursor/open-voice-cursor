@@ -15,7 +15,7 @@ description: A/B test a change to Open Voice Cursor (timing, prompt, input handl
 
 The effect has to be larger than the noise of the measurement:
 
-- A change that saves a few hundred milliseconds a step shows on **short tasks** (a few steps each), repeated **three times**, compared by **median per task**. In Chrome, taking the picture when the page had loaded instead of after a fixed second cut 27% off 11 short web tasks this way.
+- A change that saves a few hundred milliseconds a step shows on **short tasks** (a few steps each), repeated **three times**, compared by **median per task**. In Chrome, taking the picture when the page had loaded instead of after a fixed second cut 27% off 11 short web tasks this way (sum of per-task medians over three runs, a video task left out).
 - On **long tasks** with one attempt each, the same saving disappears: runs of the same task differ by minutes, because the model takes different paths. An earlier picture outside Chrome saved 0.2–0.6 s a picture, yet five long tasks with one attempt each showed only 5% less time, inside the noise.
 - Long tasks are right for **score** changes (finishing, recovery), with as many tasks as you can run.
 
