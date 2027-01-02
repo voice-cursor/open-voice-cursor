@@ -77,7 +77,7 @@ flowchart LR
 ## Design decisions
 
 - **The model decides, the host carries out.** The host has no word lists, no rules for single apps, and no check of a target before a click. [What this means for safety](privacy-and-safety.md#safety-and-limits)
-- **The user comes first.** `Esc` pauses the task, and twice within a second stops it. A click, scroll or key of the user drops what was planned, and the task goes on from a new picture once their hands have been still for 0.7 seconds.
+- **The user comes first.** `Esc` pauses the task, and twice within a second stops it. A click, scroll or key of the user drops what was planned, and the task goes on from a new picture once their hands have been still for 0.7 seconds. That holds for a reply still on its way too: each reply carries the time its picture was read, and no input of it goes out when the user acted after that time.
 - **Old replies cannot act.** Each turn has its own token. Stopping, pausing or ending the session replaces it, which voids late callbacks and releases every held key and button.
 - **Errors are news for the model.** A refused input or an unreadable reply is reported in the next request. Only a missing permission, a refusal by the service or a connection that stays lost stops a task.
 - **One connection with OpenAI.** The session stays on one WebSocket, and each request sends only what is new. `EngineReadyLine` opens it ahead with the fixed instructions. Other services get the session again with each request (`EngineServiceLink`).

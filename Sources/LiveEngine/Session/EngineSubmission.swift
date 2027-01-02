@@ -106,6 +106,14 @@ internal final class EngineSubmission {
             guard desktop.taskID == ticket.task, lane.owns(ticket) else { throw CancellationError() }
             switch output {
             case .command(let step):
+                if step.isInput, !lane.isCurrent(ticket) {
+                    // The user clicked, scrolled or typed after the picture this reply was written for, perhaps while
+                    // the request was on its way. Nothing of it goes out; the task goes on from a new picture.
+                    EngineTrace.record("did", ["step": step.name, "sent": "no", "stale": "user"])
+                    desktop.receipts.append("\(String(step.line.prefix(240))) not sent: the user clicked, scrolled or "
+                                            + "typed after the picture it was based on. The rest of that reply was skipped.")
+                    throw EngineInputFailure.userActive
+                }
                 // Don't hold an inout access across suspension while new observations arrive.
                 var next = batch
                 let history = desktop.timeline.history
