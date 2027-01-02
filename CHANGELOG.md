@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- For tab switches, the model is instructed to use only open tab titles in the current window, ask when several match, and report a missing tab without reopening it.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

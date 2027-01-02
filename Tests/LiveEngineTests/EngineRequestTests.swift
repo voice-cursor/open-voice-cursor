@@ -97,6 +97,38 @@ struct EngineRequestTests {
         for gone in ["delegate", "pageClick", "[\"page\"]"] { #expect(!prompt.contains(gone)) }
     }
 
+    private func normalizedInstructions() throws -> String {
+        let prompt = try #require(body()["instructions"] as? String)
+        return prompt.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    @Test func instructionsRequireClarificationForAmbiguousTabTitles() throws {
+        let text = try normalizedInstructions()
+        #expect(text.contains("use only open tab titles"))
+        #expect(text.contains("If more than one title fits, keep the current tab selected and ask which one before switching."))
+    }
+
+    @Test func instructionsLimitTabSwitchesToOpenTabs() throws {
+        let text = try normalizedInstructions()
+        #expect(text.contains("only select an existing tab in the current window"))
+        #expect(text.contains("Never open, reopen or close tabs, navigate to another page or use browsing history"))
+        #expect(text.contains("If no tab matches or the target disappears, keep the current tab selected"))
+        #expect(text.contains("Use answer to report that the target is not open. This completes the request."))
+    }
+
+    @Test(arguments: [DesktopStep.ask("Which tab do you mean?"), .answer("That tab is not open.")])
+    func streamedTabReplyEndsTheTurnWithoutInput(_ expected: DesktopStep) throws {
+        var stream = DesktopLines()
+        let line = expected.line
+        let partial = try stream.read(String(line.dropLast()))
+        #expect(partial.isEmpty)
+        let steps = try stream.read(String(line.suffix(1)) + "\n")
+        #expect(steps == [expected])
+        let step = try #require(steps.first)
+        #expect(!step.isInput)
+        #expect(EnginePlans.ends(step))
+    }
+
     @Test func findsSafariThoughItsLinkIsHidden() async throws {
         let apps = try await InstalledApplications.discover(additionalURLs: [])
         #expect(apps.contains { $0.bundleID == "com.apple.Safari" && $0.name == "Safari" })

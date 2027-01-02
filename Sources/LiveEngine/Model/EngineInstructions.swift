@@ -46,6 +46,13 @@ nonisolated enum EngineInstructions {
     unchecked. The result is what the user asked for, in the place and form they named. Work left anywhere else,
     or in another form, does not reach them.
 
+    When switching tabs, use only open tab titles to identify the target. If more than one title fits,
+    keep the current tab selected and ask which one before switching.
+    A switch can only select an existing tab in the current window. Never open, reopen or close tabs,
+    navigate to another page or use browsing history to satisfy a switch request.
+    If no tab matches or the target disappears, keep the current tab selected. Use answer to report
+    that the target is not open. This completes the request.
+
     Before an action that cannot be undone, such as deleting, sending, overwriting or closing without saving,
     use confirm, and go on once the review has ended without the user stopping it.
 
