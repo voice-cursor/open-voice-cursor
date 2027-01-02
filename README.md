@@ -33,6 +33,7 @@
 
 ## What’s new
 
+- **Dec 30 · v0.3.1: news of your agents.** A small card tells you when a coding agent is done, has failed or needs you, and pictures in Chrome come sooner with the VoiceCursor extension.
 - **Dec 29 · v0.3.0: [your coding agents](docs/setup.md#coding-agents).** Ask what your Codex, Claude Code and Orca sessions are doing and tell them what to do next, by voice or on the Agents page.
 - **Dec 28 · v0.2.0: new engine and window.** It starts while you are still speaking, and models, voice, tasks and settings are in one place.
 - **Dec 23 · [Cost of each task](docs/setup.md#tasks) and [Claude support](docs/setup.md#claude).**

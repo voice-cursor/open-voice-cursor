@@ -1,4 +1,5 @@
 import AppKit
+import LiveEngine
 import Providers
 
 /// App state. A session starts only on the user's own press, on the voice button, by sending a request or with the shortcut,
@@ -78,6 +79,7 @@ import Providers
     private(set) lazy var voices = VoiceBoard(model: self)
     /// The sessions of the coding agents.
     private(set) lazy var agents = AgentBoard(model: self)
+    private(set) lazy var reminders = AgentReminders(model: self)
     /// There is something to turn the user's voice into words. Without it every way into voice is off.
     @Published private(set) var canSpeak = false
     /// How the checked model names places in a picture.
@@ -154,6 +156,12 @@ import Providers
     func setTyping(_ typing: Bool) {
         live?.setTyping(typing)
     }
+    /// What the user was told about their agents, for the session that runs. It is not said into the user's own words.
+    func pass(_ news: [EngineReminder], aloud: String?) {
+        live?.setReminders(news)
+        if let aloud, voiceActivity == .idle { live?.say(aloud) }
+    }
+
     var displayID: CGDirectDisplayID? { live?.displayID }
     var lastUserPress: ContinuousClock.Instant? { live?.lastUserPress }
 
@@ -479,6 +487,7 @@ import Providers
                 return false
             }
             live = run
+            run.setReminders(reminders.known)
             starting = false
             wasSetUp = true
             return true

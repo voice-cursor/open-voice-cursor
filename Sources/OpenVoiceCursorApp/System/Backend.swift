@@ -52,5 +52,7 @@ import Providers
     func deleteKey(_ service: ModelService)
     /// The Codex and Claude Code sessions that are open on this Mac, and why some may be missing.
     var agents: any AgentShelf { get }
+    /// Since the mouse or the keyboard was last used.
+    var secondsSinceInput: Double { get }
     func latestRelease() async throws -> Release
 }

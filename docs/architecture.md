@@ -45,6 +45,7 @@ Sources/
     Input/       Pointer, keys, text, drags
     Speech/      Microphone to words, answers read aloud
     Overlay/     What the model draws on the screen
+    Browser/     The VoiceCursor Chrome extension: when a page has loaded
   LiveExecution/ Commands/, Speech/, Tasks/, Transport/
   CodingAgents/  The desk and its rules; Codex/, Claude/, System/ (programs and connections)
   Providers/     Models/, Check/, Speech/, Transport/
@@ -70,7 +71,7 @@ flowchart LR
 1. **Words arrive while the user speaks.** `EngineEar` streams speech to the voice service. `DesktopHearing` keeps track of which words have stopped changing.
 2. **The model is asked early.** `EnginePlans` sends the words so far with the newest picture. It does not judge what the words mean; the prompt leaves that to the model.
 3. **Commands run as they stream.** A reply is a list of JSON arrays, one on each line. `DesktopLines` hands over each line once it is whole, `DesktopStep` decodes it, and `EngineSubmission` carries it out while the rest is still being written.
-4. **The result goes back.** The next request carries a new picture and a list of what was sent. *Sent* means that macOS took the input, not that it worked.
+4. **The result goes back.** The next request carries a new picture and a list of what was sent. The picture is taken a second after the reply's last input. When Chrome is in front and the VoiceCursor Chrome extension is connected, `PageSettle` takes it once the page that input started has loaded, or after 0.4 seconds when none started. *Sent* means that macOS took the input, not that it worked.
 5. **The model ends the task** with `done`, `answer`, `ask`, `cancel` or `unfinished`. After `unfinished` it is sent back up to twice to try another way, thinking one step harder. Then the user is told what is missing.
 
 ## Design decisions
@@ -95,6 +96,8 @@ With **Tools → Coding Agents** on, the model has four more commands: `agents`,
 | An agent in Orca | `orca agent list`, only while Orca runs | `orca agent read` | `orca agent send`, for chats only |
 
 The Agents page uses the same module through `AgentShelf`, without a model: `AgentBoard` keeps the lists for it. It looks for open sessions every 5 seconds and for earlier ones every minute, and only while its window is visible.
+
+`AgentReminders` looks as well while the tool is on, every 10 seconds when an agent works and every 20 otherwise. `AgentChanges` compares two looks: work that ended, and a session that began to wait for the user. The cards are `Viki/AgentToasts.swift`. The last five go along with the next request as one line each, so that the model knows what the user has just seen.
 
 - A session is looked up again for everything done with it. A ref that fits two sessions reaches none.
 - A session that waits for an approval, or whose state is unknown, gets no message: it could be taken as the answer. An approval in a Codex app or editor cannot be seen from outside.

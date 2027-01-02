@@ -1,6 +1,7 @@
 import CodingAgents
 import CoreGraphics
 import Foundation
+import LiveEngine
 import Providers
 @testable import OpenVoiceCursorApp
 
@@ -25,6 +26,9 @@ import Providers
     var lastUserPress: ContinuousClock.Instant?
     func apply(_ preferences: Preferences) { applied.append(preferences) }
     var displayID: CGDirectDisplayID? { nil }
+    var reminders: [EngineReminder] = [], said: [String] = []
+    func setReminders(_ reminders: [EngineReminder]) { self.reminders = reminders }
+    func say(_ words: String) { said.append(words) }
     func continueTask() { continues += 1 }
     var heard: [Hearing] = []
     func startVoice(_ hearing: Hearing, onStatus: @escaping @Sendable (VoiceStatus) -> Void) async throws {
@@ -163,6 +167,7 @@ extension [Permission: Bool] {
     private(set) var releaseCalls = 0
     let shelf = FakeShelf()
     var agents: any AgentShelf { shelf }
+    var secondsSinceInput = 0.0
 
     func latestRelease() async throws -> Release {
         releaseCalls += 1

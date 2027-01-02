@@ -32,6 +32,12 @@ struct EngineRequestTests {
         #expect(body["store"] as? Bool == false)
     }
 
+    @Test func saysWhichNewsOfAgentsTheUserWasShown() throws {
+        #expect(!(try words(body())).contains("News of coding agents"))
+        let text = try words(body { $0.reminders = [EngineReminder(ref: "codex:1", title: "Fix", news: "finished", at: Date().addingTimeInterval(-20))] })
+        #expect(text.contains("News of coding agents the user was shown (oldest first):\ncodex:1 “Fix” finished, 20 s ago\n"))
+    }
+
     @Test func thinksHarderEachTimeTheModelGivesUp() {
         let offered: [ReasoningEffort] = [.noReasoning, .low, .medium, .high]
         #expect(EngineDesktop.effort("low", raised: 0, within: offered) == "low")

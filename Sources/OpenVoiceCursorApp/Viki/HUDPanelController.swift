@@ -19,6 +19,8 @@ import SwiftUI
         var showHome: () -> Void = {}
         /// The task whose answer the card shows.
         var showTask: () -> Void = {}
+        /// A session of a coding agent, or all of them.
+        var showAgent: (String?) -> Void = { _ in }
         var showSettings: (SettingsPage) -> Void = { _ in }
     }
 
@@ -65,11 +67,13 @@ import SwiftUI
         // Words typed for one session are never left for the next, which may use another key. Runs at once, not
         // on the next turn of the main loop, so nothing can be sent in between.
         model.$mode.dropFirst().filter { $0 != .live }.sink { [weak self] _ in self?.discardTyping() }.store(in: &watches)
-        model.$mode.combineLatest(model.$hud).receive(on: RunLoop.main)
-            .sink { [weak self] mode, hud in self?.setVisible(mode == .live || hud.phase == .failed) }
+        model.$mode.combineLatest(model.$hud, model.reminders.$toasts.map(\.isEmpty)).receive(on: RunLoop.main)
+            .sink { [weak self] mode, hud, isQuiet in self?.setVisible(mode == .live || hud.phase == .failed || !isQuiet) }
             .store(in: &watches)
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .sink { [weak self] _ in self?.replace() }.store(in: &watches)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .sink { [weak self] _ in self?.panel.returnToSpaces() }.store(in: &watches)
     }
 
     /// Of the display the session works on.
@@ -145,6 +149,7 @@ import SwiftUI
 
     func showHome() { actions.showHome() }
     func showTask() { actions.showTask() }
+    func showAgent(_ id: String?) { actions.showAgent(id) }
     func showSettings(_ page: SettingsPage) { actions.showSettings(page) }
 
     // MARK: Place
@@ -163,6 +168,7 @@ import SwiftUI
         if visible {
             replace()
             panel.orderFrontRegardless()
+            panel.returnToSpaces()
         } else {
             panel.orderOut(nil)
         }

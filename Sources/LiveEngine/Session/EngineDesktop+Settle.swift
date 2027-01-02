@@ -55,11 +55,32 @@ extension EngineDesktop {
     /// not the screen has finished changing. The model sees what is there and waits when it wants a later one.
     internal static let sampleDelay = 1.0
 
-    /// Wait until the picture after the reply's last input is due.
+    /// Wait until the picture after the reply's last input is due. In Chrome with its extension the page
+    /// says when: see `PageSettle`.
     internal func sample(token: UUID) async throws {
-        let due = (lastPost.map(EngineClock.seconds) ?? EngineClock.now) + Self.sampleDelay
-        let remaining = due - EngineClock.now
+        let posted = lastPost.map(EngineClock.seconds) ?? EngineClock.now
+        if ChromeLink.shared.isInFront, try await settleChrome(since: posted, token: token) { return }
+        let remaining = posted + Self.sampleDelay - EngineClock.now
         if remaining > 0 { try await Task.sleep(for: .milliseconds(Int(remaining * 1000))) }
         try validate(token)
+    }
+
+    /// Asks the front tab every 50 ms until `PageSettle` says the picture is due. False when Chrome left the
+    /// front or the extension stopped answering: the fixed second applies then.
+    private func settleChrome(since posted: Double, token: UUID) async throws -> Bool {
+        var settle = PageSettle()
+        var loading = false
+        while true {
+            try validate(token)
+            guard ChromeLink.shared.isInFront, let tab = try? await ChromeLink.shared.frontTab() else { return false }
+            loading = loading || tab.loading
+            let elapsed = EngineClock.now - posted
+            if settle.isDue(elapsed: elapsed, url: tab.url, loading: tab.loading) {
+                EngineTrace.record("settle", ["by": "chrome", "ms": "\(Int(elapsed * 1000))", "loaded": loading ? "yes" : "no"])
+                try validate(token)
+                return true
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
 }

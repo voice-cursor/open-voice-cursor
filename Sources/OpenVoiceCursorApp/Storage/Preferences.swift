@@ -8,6 +8,9 @@ struct Preferences: Codable, Equatable {
     enum StartIn: String, Codable, CaseIterable { case last, voice, typing }
     enum Appearance: String, Codable, CaseIterable { case system, dark, light }
 
+    /// Which sessions of coding agents the user is told about: all, those they gave something to from here, or none.
+    enum AgentReminders: String, Codable, CaseIterable { case all, sent, off }
+
     struct Shortcuts: Codable, Equatable {
         /// Starts a session, and switches between voice and typing while one is open. Empty turns it off.
         var switchMode = Shortcut.standard.text
@@ -52,6 +55,7 @@ struct Preferences: Codable, Equatable {
     var recordSessions = false
     /// The model may read and write the open Codex and Claude Code sessions.
     var codingAgents = false
+    var agentReminders = AgentReminders.all
     /// Asks GitHub once a day whether there is a newer version.
     var checkForUpdates = true
 
@@ -92,6 +96,7 @@ struct Preferences: Codable, Equatable {
         instructions = try values.decodeIfPresent(String.self, forKey: .instructions) ?? instructions
         recordSessions = try values.decodeIfPresent(Bool.self, forKey: .recordSessions) ?? recordSessions
         codingAgents = try values.decodeIfPresent(Bool.self, forKey: .codingAgents) ?? codingAgents
+        agentReminders = try choice(.agentReminders, agentReminders)
         checkForUpdates = try values.decodeIfPresent(Bool.self, forKey: .checkForUpdates) ?? checkForUpdates
         guard ReasoningEffort(rawValue: effort) != nil else {
             throw DecodingError.dataCorruptedError(forKey: .effort, in: values, debugDescription:

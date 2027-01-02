@@ -12,6 +12,13 @@ enum ClaudeRecord {
         }
     }
 
+    /// From the last thing said. Claude Code writes an interruption down as the user's words, and an error of its service as its own.
+    static func ending(_ lines: [JSON]) -> AgentEnding? {
+        guard let last = lines.last(where: { !$0["isSidechain"].isTrue && ["user", "assistant"].contains($0["type"].string) }) else { return nil }
+        if last["type"].string == "assistant" { return last["isApiErrorMessage"].isTrue ? .failed : nil }
+        return userText(last)?.hasPrefix("[Request interrupted by user") == true ? .interrupted : nil
+    }
+
     /// Where a message is, by the lines written since it was sent.
     static func delivery(of message: String, in lines: [JSON]) -> AgentDelivery? {
         var found: AgentDelivery?

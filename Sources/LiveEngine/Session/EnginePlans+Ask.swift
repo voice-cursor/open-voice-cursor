@@ -21,6 +21,8 @@ extension EnginePlans {
         var response: String?
         var channel: ObjectIdentifier?
         var task: Task<Void, Never>?
+        /// Ends the wait for a reply that goes on after a command that closes it.
+        var closing: Task<Void, Never>?
 
         init(id: Int, stamp: Int, text: String, view: EngineDesktopInput) {
             (self.id, self.stamp, self.text, self.view) = (id, stamp, text, view)
@@ -132,9 +134,12 @@ extension EnginePlans {
             EngineTrace.record("command", ["id": "\(round.id)", "step": String(describing: step), "line": step.line])
             round.yielded.append(step)
             round.pipe.continuation.yield(.command(step))
+            if round.closing == nil, Self.closes(step) { round.closing = closing(round) }
             return true
         case .completed(let identifier):
             self.failures = 0
+            round.closing?.cancel()
+            round.closing = nil
             round.task = nil
             if !identifier.isEmpty { round.response = identifier }
             if count == 0 {
@@ -146,6 +151,30 @@ extension EnginePlans {
             round.pipe.continuation.yield(.completed(identifier))
             round.pipe.continuation.finish()
             return false
+        }
+    }
+
+    /// Nothing the model writes after a command that closes its reply is carried out, yet the next round
+    /// is asked only once the reply is over. A reply nearly always ends at once there: in 6,162 recorded
+    /// ones half ended within 2 ms and 99.9% within 3 s. A few go on for minutes with text that is no command,
+    /// and the task waits with them. So the wait ends a moment after the closing command. Without the reply's
+    /// name the next request carries the session from the client's copy, as after a restart.
+    internal static let closingGrace = Duration.seconds(3)
+
+    internal static func closes(_ step: DesktopStep) -> Bool { step.closesReply || ends(step) }
+
+    private func closing(_ round: Round) -> Task<Void, Never> {
+        Task { [weak self, weak round] in
+            do { try await Task.sleep(for: Self.closingGrace) } catch { return }
+            guard let self, let round, let reading = round.task, !reading.isCancelled else { return }
+            EngineTrace.record("cut", ["id": "\(round.id)", "after": "\(Self.closingGrace)"])
+            reading.cancel()
+            round.task = nil
+            round.closing = nil
+            self.chain = nil
+            round.answered = true
+            round.pipe.continuation.yield(.completed(""))
+            round.pipe.continuation.finish()
         }
     }
 

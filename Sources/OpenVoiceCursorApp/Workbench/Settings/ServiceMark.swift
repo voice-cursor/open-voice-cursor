@@ -18,7 +18,7 @@ struct ServiceMark: View {
         .accessibilityHidden(true)
     }
 
-    private static let images = paths.compactMapValues { path -> NSImage? in
+    static let images = paths.compactMapValues { path -> NSImage? in
         let image = NSImage(data: Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="\#(path)"/></svg>"#.utf8))
         image?.isTemplate = true
         return image

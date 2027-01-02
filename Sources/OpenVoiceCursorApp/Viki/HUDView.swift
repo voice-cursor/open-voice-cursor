@@ -29,6 +29,7 @@ struct HUDView: View {
                 }
                 if let card = shown.card { AnswerCard(text: card, open: { panel?.showTask() }) }
             }
+            AgentToasts(reminders: model.reminders, open: { panel?.showAgent($0) }, show: { model.agents.show($0) }, isOpened: showsHint)
         }
         .padding(HUDLayout.shadow)
         .fixedSize()
@@ -201,7 +202,7 @@ struct HUDView: View {
 }
 
 /// Tells when the pointer is over a view of a window that is never key, where SwiftUI's own hover does not work.
-private struct HoverArea: NSViewRepresentable {
+struct HoverArea: NSViewRepresentable {
     let changed: (Bool) -> Void
 
     func makeNSView(context: Context) -> TrackingView {
